@@ -1,0 +1,837 @@
+import { expect, test } from 'claude-code/testing'
+
+const TREE = '🎄'
+const SANTA = '🎅'
+const DEER = '🦌'
+const DOT = '·'
+
+const BAND = {
+  plugin: 'christmas-lights',
+  component: 'AbovePrompt',
+  props: {
+    hasSurvey: false,
+    isCollapsed: false,
+    isWorking: false,
+    maxRows: 4,
+    bodyColumns: 80,
+    scroll: { offset: 0, bodyRows: 4 },
+    view: {},
+  },
+} as const
+
+const STATUS = {
+  plugin: 'christmas-lights',
+  component: 'StatusLine',
+  props: { text: null, isManaged: false, isWorking: false, maxRows: 2, columns: 80 },
+} as const
+
+// Midday local time, so the countdown is the same wherever this runs.
+const noonOn = (year: number, month: number, day: number): number =>
+  new Date(year, month - 1, day, 12).getTime()
+
+test('the garland hangs across the top of the scene', async ($, on) => {
+  // The scene is off until /christmas; this test reads it switched on.
+  on('state.get', (_, e) => ({ value: { value: e.key === 'isOn' ? true : 0, version: 1 } }))
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+
+  expect(await ui.find({ type: 'Text', text: TREE })).toBeDefined()
+  // Lit bulbs and resting ones, so the string reads as lights and not as a rule.
+  expect(await ui.find({ type: 'Text', text: '●' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '○' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a treeline stands under the flight path', async ($, on) => {
+  // The scene is off until /christmas; this test reads it switched on.
+  on('state.get', (_, e) => ({ value: { value: e.key === 'isOn' ? true : 0, version: 1 } }))
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+
+  expect(await ui.find({ type: 'Text', text: /▟▙|▗▖/ })).toBeDefined()
+  await ui.unmount()
+})
+
+// Cells a row takes on screen: an emoji, the snowman or the sparkle covers two, anything else one.
+const cellsOf = (row: string): number =>
+  Array.from(row).reduce((sum, glyph) => {
+    const point = glyph.codePointAt(0) ?? 0
+
+    return sum + (point >= 0x1f000 || point === 0x26c4 || point === 0x2728 ? 2 : 1)
+  }, 0)
+
+// A row's whole text, read through the runs it is drawn in.
+const textOf = (node: unknown): string => {
+  if (typeof node === 'string') {
+    return node
+  }
+  if (Array.isArray(node)) {
+    return node.map(textOf).join('')
+  }
+  if (node !== null && typeof node === 'object') {
+    const element = node as { children?: unknown; props?: { children?: unknown } }
+
+    return textOf(element.children ?? element.props?.children)
+  }
+
+  return ''
+}
+
+type Mounted = { find: (query: { key: string }) => Promise<{ children: unknown[] } | undefined> }
+
+const rowOf = async (ui: Mounted, key: string): Promise<string | undefined> => {
+  const row = await ui.find({ key })
+
+  return row === undefined ? undefined : textOf(row.children)
+}
+
+const ROOF = /\u25e2[^\u25e3]*\u25e3/
+const SNOWMAN = '\u26c4'
+// Falling snow: far flakes are small and dim, near ones bright.
+const FAR = /[\u00b7\u02d9]/
+const NEAR = /[\u2217\u2744\u2745\u2746]/
+const FLAKES = /[\u00b7\u02d9\u2217\u2744\u2745\u2746]/g
+
+test('Santa flies in from the right, team first, through the snow', async ($, on) => {
+  let at = 0
+  // The scene's clock, which the band reads for Santa's place and the snow.
+  on('state.get', (_, e) => ({
+    value: { value: e.key === 'isOn' ? true : e.key === 'tick' ? at : 0, version: 1 },
+  }))
+
+  const skyRow = async (step: number): Promise<string> => {
+    at = step
+
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    const row = (await rowOf(ui, 'sky')) ?? ''
+    await ui.unmount()
+
+    return row
+  }
+
+  // At the first step he is still past the right edge.
+  expect(await skyRow(0)).not.toContain(DEER)
+
+  // One cell a tick: fully in view by tick 12, and four cells on at 16.
+  const first = await skyRow(12)
+  const later = await skyRow(16)
+
+  // He has moved one cell a tick to the left, and the team leads the sleigh.
+  expect(first.indexOf(DEER) - later.indexOf(DEER)).toBe(4)
+  expect(first.indexOf(DEER)).toBeLessThan(first.indexOf(SANTA))
+  expect(first).toMatch(FLAKES)
+})
+
+// 95 is what a 100-column terminal leaves the band; odd widths once overflowed.
+// Three and four rows have no ground; seven bring the mountains and deeper
+// snow; eight add the pond. Each case runs in six parts of 40 ticks, so no
+// one test runs long on a busy machine.
+const ROW_KEYS: Record<number, string[]> = {
+  3: ['roof', 'trees'],
+  4: ['sky', 'roof', 'trees'],
+  5: ['sky', 'roof', 'trees', 'ground'],
+  7: ['ridge', 'sky', 'roof', 'trees', 'ground', 'deep'],
+  8: ['ridge', 'sky', 'roof', 'trees', 'ground', 'deep', 'pond'],
+}
+const FILL_CASES = [160, 95, 80, 61, 24].flatMap(columns =>
+  [3, 4, 5, 7, 8].flatMap(maxRows => [0, 40, 80, 120, 160, 200].map(from => [columns, maxRows, from] as const)),
+)
+
+for (const [columns, maxRows, from] of FILL_CASES) {
+  test(`every row fills the band exactly, at ${columns} columns and ${maxRows} rows, ticks ${from} on`, async ($, on) => {
+    let at = 0
+    on('state.get', (_, e) => ({
+      value: { value: e.key === 'isOn' ? true : e.key === 'tick' ? at : e.key === 'percent' ? 80 : 0, version: 1 },
+    }))
+
+    const keys = ROW_KEYS[maxRows] ?? []
+
+    // Longer than any of Santa's rounds at these widths, so every stage is seen.
+    for (at = from; at < from + 40; at += 1) {
+      const ui = await $.ui.mount({
+        ...BAND,
+        surface: 'terminal',
+        props: { ...BAND.props, bodyColumns: columns, maxRows },
+      })
+
+      for (const key of keys) {
+        // The pond needs 40 columns.
+        if (key !== 'pond' || columns >= 40) {
+          expect(cellsOf((await rowOf(ui, key)) ?? '')).toBe(columns)
+        }
+      }
+      await ui.unmount()
+    }
+  })
+}
+
+test('Santa stops by the chimney, calls out, sends two gifts down it, and flies on', async ($, on) => {
+  let at = 0
+  on('state.get', (_, e) => ({
+    value: { value: e.key === 'isOn' ? true : e.key === 'tick' ? at : 0, version: 1 },
+  }))
+
+  const steps: { x: number; roofX: number; gifts: number; sky: string }[] = []
+
+  // One whole round at 80 columns, and a little more.
+  for (at = 0; at < 90; at += 1) {
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    const sky = (await rowOf(ui, 'sky')) ?? ''
+    const roof = (await rowOf(ui, 'roof')) ?? ''
+    const trees = (await rowOf(ui, 'trees')) ?? ''
+    await ui.unmount()
+
+    steps.push({
+      // Each glyph before him takes as many UTF-16 units as cells, so the
+      // string index is his column.
+      x: sky.indexOf(DEER),
+      roofX: roof.indexOf('◢'),
+      gifts: (trees.match(/🎁/g) ?? []).length,
+      sky,
+    })
+  }
+
+  // The longest time he stays put, and where.
+  let best = { x: -1, from: 0, length: 0 }
+  let from = 0
+
+  for (let i = 1; i <= steps.length; i += 1) {
+    if (i === steps.length || steps[i]?.x !== steps[from]?.x) {
+      const length = i - from
+
+      if ((steps[from]?.x ?? -1) >= 0 && length > best.length) {
+        best = { x: steps[from]?.x ?? -1, from, length }
+      }
+      from = i
+    }
+  }
+
+  const stop = steps.slice(best.from, best.from + best.length)
+  const chimney = (steps[best.from]?.roofX ?? 0) + 6
+
+  // He stays 32 ticks, his sack just left of the chimney, which stays in view.
+  // The team, the reins, the sleigh, Santa and the sack take 12 cells.
+  expect(best.length).toBe(32)
+  expect(best.x + 12).toBe(chimney)
+  expect(stop[0]?.sky.indexOf('\u25d3')).toBe(chimney - 1)
+  // The lead deer's red nose, and the reins between the team and the sleigh.
+  expect(stop[0]?.sky).toMatch(/\u2022🦌🦌🦌~🛷🎅\u25d3/)
+  expect(stop[0]?.sky.indexOf('▐')).toBe(chimney)
+  // He calls out as he lands, left of his team.
+  expect(stop[0]?.sky.indexOf('Ho ho ho!')).toBeGreaterThanOrEqual(0)
+  expect(stop[0]?.sky.indexOf('Ho ho ho!')).toBeLessThan(best.x)
+  // A gift goes down the chimney, with a sparkle as it goes.
+  expect(stop.some(s => s.sky.indexOf('🎁') === chimney)).toBe(true)
+  expect(stop.some(s => s.sky.indexOf('✨') === chimney + 1)).toBe(true)
+  // No gifts before he lands; both lie by the hut before he leaves.
+  expect(steps[best.from - 1]?.gifts).toBe(0)
+  expect(stop[stop.length - 1]?.gifts).toBe(2)
+  // The fire puffs out a burst of smoke as a gift lands in the hearth.
+  expect(steps[best.from]?.sky).not.toContain('\u2058')
+  expect(stop.some(s => s.sky.indexOf('\u2058') === chimney + 3)).toBe(true)
+  // A sparkle trail follows the sack in flight, but not while he is stopped.
+  expect(steps[best.from - 1]?.sky).toMatch(/🎅\u25d3[✦✧]/)
+  expect(stop[0]?.sky).not.toMatch(/[✦✧]/)
+  // Then he flies on to the left.
+  expect(steps[best.from + best.length + 1]?.x).toBeLessThan(best.x)
+})
+
+const STAND = '🧍'
+const THROWING = '🤾'
+const DUCK = '🙇'
+const TUMBLE = '🤸'
+const KID = new RegExp([STAND, THROWING, DUCK, TUMBLE].join('|'), 'g')
+
+test('two children have a snowball fight: an arc over the gap, hits and dodges', async ($, on) => {
+  let at = 0
+  on('state.get', (_, e) => ({
+    value: { value: e.key === 'isOn' ? true : e.key === 'tick' ? at : 0, version: 1 },
+  }))
+
+  const balls = new Set<string>()
+  const poses = new Set<string>()
+  let splash = 0
+  let splat = 0
+
+  // Four throws make a round of the fight: 48 ticks.
+  for (at = 0; at < 48; at += 1) {
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, maxRows: 5 } })
+    const rows = {
+      sky: (await rowOf(ui, 'sky')) ?? '',
+      roof: (await rowOf(ui, 'roof')) ?? '',
+      trees: (await rowOf(ui, 'trees')) ?? '',
+    }
+    await ui.unmount()
+
+    // Both children are always there, whole figures, in some pose. The
+    // sledder right of them, on the hill, is not one of them.
+    const hill = rows.trees.indexOf('◢')
+    const kids = (hill >= 0 ? rows.trees.slice(0, hill) : rows.trees).match(KID) ?? []
+    expect(kids.length).toBe(2)
+    kids.forEach(kid => poses.add(kid))
+
+    for (const [row, text] of Object.entries(rows)) {
+      if (text.includes('●')) {
+        balls.add(row)
+      }
+    }
+    splash += rows.trees.includes('✶') ? 1 : 0
+    splat += rows.trees.includes('∴') ? 1 : 0
+  }
+
+  // The ball flies in an arc, low at the ends and high over the middle.
+  expect([...balls].sort()).toEqual(['roof', 'sky', 'trees'])
+  // They throw, duck under a miss, and get knocked over by a hit.
+  expect([...poses].sort()).toEqual([STAND, THROWING, DUCK, TUMBLE].sort())
+  // A hit splashes; a miss lands in the snow behind.
+  expect(splash).toBeGreaterThan(0)
+  expect(splat).toBeGreaterThan(0)
+})
+
+test('a child sleds down a hill and walks back up, where the band is wide enough', async ($, on) => {
+  let at = 0
+  on('state.get', (_, e) => ({
+    value: { value: e.key === 'isOn' ? true : e.key === 'tick' ? at : 0, version: 1 },
+  }))
+
+  const SLEDDER = '🧒🛷'
+  const WALKER = '🚶🛷'
+  const TUMBLED = '🤸'
+  const seen = new Set<string>()
+  const topSpots: number[] = []
+  let sprays = 0
+  let puffs = 0
+
+  // Two rounds of 44 ticks: one of them ends in a tumble.
+  for (at = 0; at < 88; at += 1) {
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, bodyColumns: 130 } })
+    const roof = (await rowOf(ui, 'roof')) ?? ''
+    const trees = (await rowOf(ui, 'trees')) ?? ''
+    await ui.unmount()
+
+    expect(trees).toMatch(/◢█+◣/)
+    for (const [row, text] of [['roof', roof], ['trees', trees]] as const) {
+      if (text.includes(SLEDDER)) {
+        seen.add(`ride ${row}`)
+      }
+      if (text.includes(WALKER)) {
+        seen.add(`walk ${row}`)
+      }
+    }
+    // The snowball fight's children tumble and splash too, left of the hill.
+    const hill = trees.indexOf('◢')
+    const onHill = trees.slice(hill)
+
+    if (onHill.includes(TUMBLED)) {
+      seen.add('tumble')
+    }
+    if (at % 44 < 6) {
+      topSpots.push(roof.indexOf(SLEDDER))
+    }
+    sprays += /[∴⁖]/.test(onHill) ? 1 : 0
+    puffs += onHill.includes('\u2042') ? 1 : 0
+
+    // Everything of the sledder's stays on the hill and its run-out.
+    for (const text of [roof, trees]) {
+      for (const glyph of [SLEDDER, WALKER, TUMBLED]) {
+        const x = text.indexOf(glyph, glyph === TUMBLED ? hill : 0)
+        if (x >= 0) {
+          expect(x).toBeGreaterThanOrEqual(hill)
+          expect(x).toBeLessThanOrEqual(hill + 17)
+        }
+      }
+    }
+  }
+
+  // On top of the hill, down across the snow, and back up on foot.
+  expect([...seen].sort()).toEqual(['ride roof', 'ride trees', 'tumble', 'walk roof', 'walk trees'])
+  // A pause at the top before each run.
+  expect(new Set(topSpots).size).toBe(1)
+  expect(topSpots[0]).toBeGreaterThan(0)
+  // Snow sprays up behind the sled, and a tumble throws up a puff.
+  expect(sprays).toBeGreaterThan(0)
+  expect(puffs).toBeGreaterThan(0)
+
+  // At 80 columns the hut moves left to make room for the hill; at 60 there
+  // is no room beside the hut.
+  const eighty = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect((await rowOf(eighty, 'trees')) ?? '').toMatch(/◢█+◣/)
+  await eighty.unmount()
+  const narrow = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, bodyColumns: 60 } })
+  expect((await rowOf(narrow, 'trees')) ?? '').not.toMatch(/◢█+◣/)
+  await narrow.unmount()
+})
+
+test('it snows harder as the context window fills', async ($, on) => {
+  let at = 0
+  let full = 0
+  on('state.get', (_, e) => ({
+    value: { value: e.key === 'isOn' ? true : e.key === 'tick' ? at : e.key === 'percent' ? full : 0, version: 1 },
+  }))
+
+  const flakes = async (): Promise<number> => {
+    let count = 0
+
+    // Every fourth tick is a new step of the snow; take twenty steps.
+    for (at = 0; at < 80; at += 4) {
+      const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, maxRows: 5 } })
+
+      for (const key of ['sky', 'roof', 'trees']) {
+        count += (((await rowOf(ui, key)) ?? '').match(FLAKES) ?? []).length
+      }
+      await ui.unmount()
+    }
+
+    return count
+  }
+
+  full = 0
+  const light = await flakes()
+  full = 100
+  const heavy = await flakes()
+
+  // About one column in nine per row when empty, one in five when full.
+  expect(light).toBeGreaterThan(0)
+  expect(heavy / light).toBeGreaterThan(1.4)
+})
+
+test('a decorated tree stands outside, between the children and the snowman', async ($, on) => {
+  // The scene is off until /christmas; this test reads it switched on.
+  on('state.get', (_, e) => ({ value: { value: e.key === 'isOn' ? true : 0, version: 1 } }))
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  const sky = (await rowOf(ui, 'sky')) ?? ''
+  const roof = (await rowOf(ui, 'roof')) ?? ''
+  const trees = (await rowOf(ui, 'trees')) ?? ''
+  await ui.unmount()
+
+  // Star, upper tier, lower tier, one above the other.
+  const lower = trees.indexOf('\u259f\u2022\u2022\u2022\u2599')
+
+  expect(lower).toBeGreaterThan(-1)
+  expect(roof.indexOf('\u259f\u2022\u2599')).toBe(lower + 1)
+  expect(sky.indexOf('\u2605')).toBe(lower + 2)
+  // Right of the children, left of the snowman.
+  expect(lower).toBeGreaterThan(trees.lastIndexOf(STAND))
+  expect(lower).toBeLessThan(trees.indexOf(SNOWMAN))
+})
+
+test('a snowman and a hut stand among the trees, with smoke from the chimney', async ($, on) => {
+  // The scene is off until /christmas; this test reads it switched on.
+  on('state.get', (_, e) => ({ value: { value: e.key === 'isOn' ? true : 0, version: 1 } }))
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  const trees = (await rowOf(ui, 'trees')) ?? ''
+  const sky = (await rowOf(ui, 'sky')) ?? ''
+  await ui.unmount()
+
+  expect(trees).toContain(SNOWMAN)
+  // Window, door, and the hearth window.
+  expect(trees).toMatch(/\u25a0 \u25ae \u25a0/)
+  // The chimney, and a puff of smoke beside it.
+  expect(sky).toMatch(/\u2590 {0,2}[\u00b0\u02da]/)
+})
+
+test('the hut needs its roof row: on a two-row band only the snowman stays', async ($, on) => {
+  // The scene is off until /christmas; this test reads it switched on.
+  on('state.get', (_, e) => ({ value: { value: e.key === 'isOn' ? true : 0, version: 1 } }))
+
+  const ui = await $.ui.mount({
+    ...BAND,
+    surface: 'terminal',
+    props: { ...BAND.props, maxRows: 2 },
+  })
+  const trees = (await rowOf(ui, 'trees')) ?? ''
+  await ui.unmount()
+
+  expect(trees).toContain(SNOWMAN)
+  expect(trees).not.toContain('\u25ae')
+})
+
+test('snow lies under the trees when there is room, the full width of the band', async ($, on) => {
+  // The scene is off until /christmas; this test reads it switched on.
+  on('state.get', (_, e) => ({ value: { value: e.key === 'isOn' ? true : 0, version: 1 } }))
+
+  const tall = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, maxRows: 5 } })
+  const row = (await rowOf(tall, 'ground')) ?? ''
+  await tall.unmount()
+
+  // Snow glyphs only, but for a glint of moonlight here and there.
+  expect(row.replace(/\u2727/g, '')).toMatch(/^[\u2594\u2580\u2588]+$/)
+  expect(cellsOf(row)).toBe(BAND.props.bodyColumns)
+
+  // One row shorter, and the ground is the row that goes.
+  const short = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await rowOf(short, 'ground')).toBeUndefined()
+  await short.unmount()
+})
+
+test('a short band keeps the garland and the trees and drops the sky', async ($, on) => {
+  // The scene is off until /christmas; this test reads it switched on.
+  on('state.get', (_, e) => ({ value: { value: e.key === 'isOn' ? true : 0, version: 1 } }))
+
+  const ui = await $.ui.mount({
+    ...BAND,
+    surface: 'terminal',
+    props: { ...BAND.props, maxRows: 2 },
+  })
+
+  expect(await ui.find({ type: 'Text', text: TREE })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /▟▙|▗▖/ })).toBeDefined()
+  // No room for Santa's row at this height.
+  expect(await ui.find({ type: 'Text', text: new RegExp(SANTA) })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('the scene yields the band to a survey', async ($, on) => {
+  // The scene is off until /christmas; this test reads it switched on.
+  on('state.get', (_, e) => ({ value: { value: e.key === 'isOn' ? true : 0, version: 1 } }))
+
+  const ui = await $.ui.mount({
+    ...BAND,
+    surface: 'terminal',
+    props: { ...BAND.props, hasSurvey: true },
+  })
+
+  expect(await ui.find({ type: 'Text', text: TREE })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('the status line counts the days to Christmas', async ($, on) => {
+  // The scene is off until /christmas; this test reads it switched on.
+  on('state.get', (_, e) => ({ value: { value: e.key === 'isOn' ? true : 0, version: 1 } }))
+
+  on('clock.now', () => ({ value: noonOn(2026, 12, 20) }))
+
+  const ui = await $.ui.mount({ ...STATUS, surface: 'terminal' })
+
+  expect((await ui.find({ type: 'Text', text: /Christmas/ }))?.text).toBe(
+    `${TREE} 5 days to Christmas`,
+  )
+  await ui.unmount()
+})
+
+test('the countdown reads the eve, the day itself, and the day after', async ($, on) => {
+  // The scene is off until /christmas; this test reads it switched on.
+  on('state.get', (_, e) => ({ value: { value: e.key === 'isOn' ? true : 0, version: 1 } }))
+
+  let now = 0
+  on('clock.now', () => ({ value: now }))
+
+  const days = [
+    [noonOn(2026, 12, 24), `${TREE} Christmas is tomorrow`],
+    [noonOn(2026, 12, 25), `${TREE} Merry Christmas!`],
+    // The day after rolls on to next year rather than going negative.
+    [noonOn(2026, 12, 26), `${TREE} 364 days to Christmas`],
+  ] as const
+
+  for (const [at, expected] of days) {
+    now = at
+
+    const ui = await $.ui.mount({ ...STATUS, surface: 'terminal' })
+
+    expect((await ui.find({ type: 'Text', text: /Christmas/ }))?.text).toBe(expected)
+    await ui.unmount()
+  }
+})
+
+test('the status line keeps what is drawn beneath it', async ($, on) => {
+  // The scene is off until /christmas; this test reads it switched on.
+  on('state.get', (_, e) => ({ value: { value: e.key === 'isOn' ? true : 0, version: 1 } }))
+
+  on('clock.now', () => ({ value: noonOn(2026, 12, 20) }))
+  // Stands for the engine's own row, which draws the status command's output.
+  on('ui.render', { component: 'StatusLine' }, ($, e) => {
+    const { Text } = $.ui.resolve(e)
+
+    return <Text>{e.props.text}</Text>
+  })
+
+  const ui = await $.ui.mount({
+    ...STATUS,
+    surface: 'terminal',
+    props: { ...STATUS.props, text: `main ${DOT} 2 files` },
+  })
+
+  expect((await ui.find({ type: 'Text', text: /main/ }))?.text).toBe(`main ${DOT} 2 files`)
+  expect((await ui.find({ type: 'Text', text: /Christmas/ }))?.text).toBe(
+    `${TREE} 5 days to Christmas`,
+  )
+  await ui.unmount()
+})
+
+test('off until /christmas: nothing of the scene is drawn', async $ => {
+  const band = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await band.find({ type: 'Text', text: TREE })).toBeUndefined()
+  await band.unmount()
+
+  const status = await $.ui.mount({ ...STATUS, surface: 'terminal' })
+  expect(await status.find({ type: 'Text', text: /Christmas/ })).toBeUndefined()
+  await status.unmount()
+})
+
+test('/christmas turns the scene and the desktop look on, and again turns them off', async ($, on) => {
+  const looks: string[] = []
+
+  on('clock.now', () => ({ value: noonOn(2026, 12, 20) }))
+  on('clock.every', () => ({ value: undefined }))
+  on('ui.toast', () => ({ value: undefined }))
+  on('ui.log', () => ({ value: undefined }))
+  on('session.usage', () => ({
+    value: { startedAt: 0, context: { window: 200_000, percent: 42 }, rateLimits: [] },
+  }))
+  on('theme.set', (_, e) => {
+    looks.push(`set ${e.backdrop !== undefined && 'scene' in e.backdrop ? e.backdrop.scene : 'none'}`)
+
+    return { value: { isDrawn: false, reason: 'a test draws no theme' } }
+  })
+  on('theme.clear', () => {
+    looks.push('clear')
+
+    return { value: { isDrawn: false, reason: 'a test draws no theme' } }
+  })
+
+  // The engine stamps where a run came from and how it shows; a test leaves them out.
+  const christmas = (args: string) =>
+    $.command.run({ command: 'christmas', args } as Parameters<typeof $.command.run>[0])
+
+  const garland = async (): Promise<boolean> => {
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    const found = await ui.find({ type: 'Text', text: TREE })
+    await ui.unmount()
+
+    return found !== undefined
+  }
+
+  expect(await garland()).toBe(false)
+
+  const turnedOn = await christmas('')
+  expect(turnedOn.text).toMatch(/on for this session/)
+  expect(await garland()).toBe(true)
+  expect(looks).toEqual(['set christmas-night'])
+
+  const turnedOff = await christmas('')
+  expect(turnedOff.text).toBe('Christmas scene off.')
+  expect(await garland()).toBe(false)
+  expect(looks).toEqual(['set christmas-night', 'clear'])
+
+  // `on` and `off` say what they want, whatever the state.
+  await christmas('on')
+  await christmas('on')
+  expect(await garland()).toBe(true)
+  await christmas('off')
+  expect(await garland()).toBe(false)
+})
+
+test('the snow lies deeper as the context window fills', async ($, on) => {
+  let full = 0
+  on('state.get', (_, e) => ({
+    value: { value: e.key === 'isOn' ? true : e.key === 'percent' ? full : 0, version: 1 },
+  }))
+
+  const groundRows = async (): Promise<string[]> => {
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, maxRows: 6 } })
+    // The rows of lying snow, without the glints of moonlight on them.
+    const rows = [await rowOf(ui, 'ground'), await rowOf(ui, 'deep')]
+    await ui.unmount()
+
+    return rows.filter(row => row !== undefined).map(row => row.replace(/\u2727/g, ''))
+  }
+
+  full = 0
+  const empty = await groundRows()
+  full = 100
+  const packed = await groundRows()
+
+  // A dusting in one row at first, never a full block.
+  expect(empty.length).toBe(1)
+  expect(empty[0]).not.toContain('\u2588')
+  // Two rows once the window is full, the top one solid snow.
+  expect(packed.length).toBe(2)
+  expect(packed[0]).toMatch(/^\u2588+$/)
+})
+
+test('with a row to spare, far mountains stand behind the scene, with a village and a cottage', async ($, on) => {
+  on('state.get', (_, e) => ({ value: { value: e.key === 'isOn' ? true : 0, version: 1 } }))
+
+  // Five rows are all taken; a sixth goes to the mountains while the snow is shallow.
+  const five = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, maxRows: 5 } })
+  expect(await rowOf(five, 'ridge')).toBeUndefined()
+  await five.unmount()
+
+  const six = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, maxRows: 6 } })
+  const ridge = (await rowOf(six, 'ridge')) ?? ''
+  await six.unmount()
+
+  expect(ridge).toMatch(/[▁-▇]{3}/)
+  // The cottage and the lights of the village in the valleys.
+  expect(ridge).toContain('⌂')
+  expect(ridge).toContain('·')
+})
+
+test('with no sky row, the chimney stands in the roof and smokes', async ($, on) => {
+  on('state.get', (_, e) => ({ value: { value: e.key === 'isOn' ? true : 0, version: 1 } }))
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, maxRows: 3 } })
+  const roof = (await rowOf(ui, 'roof')) ?? ''
+  await ui.unmount()
+
+  // The chimney sits in the roof, with a puff of smoke past the roof's edge.
+  expect(roof).toMatch(/\u25e2[^\u25e3]*\u2590[^\u25e3]*\u25e3[ \u00b7\u02d9\u2217\u2745\u2746]*[\u00b0\u2218\u02da]/)
+})
+
+test('smoke rises from the chimney, drifts with the wind and thins out', async ($, on) => {
+  let at = 0
+  on('state.get', (_, e) => ({
+    value: { value: e.key === 'isOn' ? true : e.key === 'tick' ? at : 0, version: 1 },
+  }))
+
+  const SMOKE = /[°˚∘⁘]/
+  const highSpots = new Set<string>()
+
+  // Ten steps of the scene, early in Santa's round so he is not yet by the hut.
+  // At 100 columns there is open sky above the mountains right of the chimney;
+  // smoke never covers a peak.
+  for (at = 0; at < 40; at += 4) {
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, maxRows: 6, bodyColumns: 100 } })
+    const sky = (await rowOf(ui, 'sky')) ?? ''
+    const ridge = (await rowOf(ui, 'ridge')) ?? ''
+    await ui.unmount()
+
+    const chimney = sky.indexOf('▐')
+
+    // A fresh puff right beside the chimney every step.
+    expect(sky[chimney + 1]).toBe('°')
+    // Older puffs up in the mountains' row, blown right of the chimney.
+    const high = Array.from(ridge)
+      .map((ch, x) => (SMOKE.test(ch) && x > chimney ? x : -1))
+      .filter(x => x >= 0)
+
+    expect(high.length).toBeGreaterThan(0)
+    highSpots.add(high.join(','))
+  }
+
+  // The trail changes from step to step.
+  expect(highSpots.size).toBeGreaterThan(3)
+})
+
+test('far and near snow fall together, snow lies on the trees and the hut, and the snow glints', async ($, on) => {
+  let at = 0
+  on('state.get', (_, e) => ({
+    value: { value: e.key === 'isOn' ? true : e.key === 'tick' ? at : 0, version: 1 },
+  }))
+
+  let far = 0
+  let near = 0
+  let glints = 0
+
+  // 120 columns: at 80 the hill's clearing leaves few trees.
+  for (at = 0; at < 80; at += 4) {
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, maxRows: 5, bodyColumns: 120 } })
+    const sky = (await rowOf(ui, 'sky')) ?? ''
+    const roof = (await rowOf(ui, 'roof')) ?? ''
+    const trees = (await rowOf(ui, 'trees')) ?? ''
+    const ground = (await rowOf(ui, 'ground')) ?? ''
+    await ui.unmount()
+
+    for (const text of [sky, roof, trees]) {
+      far += FAR.test(text) ? 1 : 0
+      near += NEAR.test(text) ? 1 : 0
+    }
+    glints += ground.includes('✧') ? 1 : 0
+
+    if (at === 0) {
+      // Snow on the hut's roof, left of the chimney.
+      expect(sky).toMatch(/▁+▐/)
+      // Snow on the tip of a near tree: right above its two halves.
+      const caps = Array.from(roof).flatMap((ch, x) => (ch === '▗' && roof[x + 1] === '▖' ? [x] : []))
+      expect(caps.length).toBeGreaterThan(0)
+      for (const x of caps) {
+        expect(trees.slice(x, x + 2)).toBe('▟▙')
+      }
+    }
+  }
+
+  expect(far).toBeGreaterThan(0)
+  expect(near).toBeGreaterThan(0)
+  expect(glints).toBeGreaterThan(0)
+})
+
+test('with two rows to spare, a child pulls a sled across a frozen pond under a stone bridge', async ($, on) => {
+  let at = 0
+  on('state.get', (_, e) => ({
+    value: { value: e.key === 'isOn' ? true : e.key === 'tick' ? at : 0, version: 1 },
+  }))
+
+  const walkers: number[] = []
+
+  for (at = 0; at < 8; at += 2) {
+    const ui = await $.ui.mount({
+      ...BAND,
+      surface: 'terminal',
+      props: { ...BAND.props, maxRows: 8, bodyColumns: 120 },
+    })
+    const pond = (await rowOf(ui, 'pond')) ?? ''
+    await ui.unmount()
+
+    // The arch bridge with a lamp at each end, and a fence on the far bank.
+    expect(pond).toMatch(/¡ *▗▟▀▀▀▙▖ *¡/)
+    expect(pond).toContain('┼─┼')
+    // The dog runs ahead of the child, who pulls the sled.
+    expect(pond).toMatch(/🐕 {0,2}🚶🛷/)
+    walkers.push(pond.indexOf('🚶'))
+  }
+
+  // They make their way from right to left.
+  expect(walkers[walkers.length - 1]).toBeLessThan(walkers[0] ?? 0)
+
+  // No pond on a five-row band.
+  const small = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, maxRows: 5 } })
+  expect(await rowOf(small, 'pond')).toBeUndefined()
+  await small.unmount()
+})
+
+const BACKDROP = {
+  plugin: 'christmas-lights',
+  component: 'Backdrop',
+  props: { scene: 'christmas-night', plugin: 'christmas-lights', glass: false },
+} as const
+
+test('the desktop and mobile apps draw the night behind the conversation', async ($, on) => {
+  let full = 0
+  on('state.get', (_, e) => ({
+    value: { value: e.key === 'isOn' ? true : e.key === 'percent' ? full : 0, version: 1 },
+  }))
+
+  const scene = async (surface: 'desktop' | 'mobile'): Promise<string> => {
+    const ui = await $.ui.mount({ ...BACKDROP, surface })
+    const svg = await ui.find({ type: 'Svg' })
+    await ui.unmount()
+
+    expect(svg).toBeDefined()
+
+    return String(svg?.props.source ?? '')
+  }
+
+  for (const surface of ['desktop', 'mobile'] as const) {
+    full = 0
+    const early = await scene(surface)
+    full = 100
+    const late = await scene(surface)
+
+    // Inside the engine's bound, and pure vector.
+    expect(late.length).toBeLessThan(131_072)
+    expect(late).not.toMatch(/&|href="(?!#)|<image|data:|foreignObject/)
+    // The snow line rises as the window fills.
+    const snowLine = (svg: string) => Number(svg.match(/<path d="M0 ([0-9.]+)[^"]*" fill="url\(#drift\)"/)?.[1])
+    expect(snowLine(late)).toBeLessThan(snowLine(early))
+  }
+})
+
+test('on the desktop the band above the prompt stays empty: the backdrop is the scene', async ($, on) => {
+  on('state.get', (_, e) => ({ value: { value: e.key === 'isOn' ? true : 0, version: 1 } }))
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: TREE })).toBeUndefined()
+  await ui.unmount()
+})
