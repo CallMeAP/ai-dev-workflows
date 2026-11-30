@@ -91,18 +91,28 @@ const wf = new Function('args', 'agent', 'parallel', 'phase', 'log', `return (as
 const prompts = {}
 const agent = async (p, o) => {
   prompts[o.label] = p
-  if (o.schema && o.schema.properties && 'block' in o.schema.properties) return { block: false, reason: '' }
+  if (o.schema && o.schema.properties && 'block' in o.schema.properties) {
+    // STUB_BLOCK_ONCE / STUB_BLOCK_ALWAYS = a gate label: its critic 1 blocks the first attempt / every attempt
+    const first = l => o.label === l + ': critic 1'
+    const any = l => first(l) || o.label === l + ' (retry): critic 1'
+    if (process.env.STUB_BLOCK_ONCE && first(process.env.STUB_BLOCK_ONCE)) return { block: true, reason: 'counts disagree' }
+    if (process.env.STUB_BLOCK_ALWAYS && any(process.env.STUB_BLOCK_ALWAYS)) return { block: true, reason: 'counts disagree' }
+    return { block: false, reason: '' }
+  }
   if (o.label === 'halt') return { ping: '', notes: '' }
   return { ok: true, halt: false, reason: '', summary: 's', applied: [], evidence: [], ping: 'p',
     package: '1.0.0', shared_sha: 'abc', docana_sha: 'dcf', docana_pending_staging: ['20260101000000_DocAna'], heads: [{ repo: 'r', sha: 'a' }], staging_heads: [{ repo: 'r', sha: 'b' }],
     mrs: [{ repo: 'r', iid: 1, url: 'u', kind: 'dotnet' }],
+    rollout_notes: process.env.STUB_NOTES ? JSON.parse(process.env.STUB_NOTES) : [],
+    pending_staging: process.env.STUB_PENDING ? JSON.parse(process.env.STUB_PENDING) : [],
     changed_skills: process.argv[5] === 'changed' ? ['bpp-pull-all-dev'] : [],
     skill_update: process.env.STUB_SKILL_UPDATE || 'on',
     release_blockers: (o.label === 'Preflight: worker' && process.env.STUB_BLOCKERS) ? [process.env.STUB_BLOCKERS] : [],
+    excepted_findings: ((o.label === 'Preflight: worker' || o.label === 'Watch deploy: worker') && process.env.STUB_EXCEPTED) ? [process.env.STUB_EXCEPTED] : [],
     ...((o.label === 'Wait green: worker' && process.env.STUB_WAIT_HEAD) ? { heads: [{ repo: 'r', sha: process.env.STUB_WAIT_HEAD }] } : {}) }
 }
 const parallel = async fns => Promise.all(fns.map(f => f()))
-wf({ mode: process.argv[3], runId: '2026-11-26-0000' }, agent, parallel, () => {}, () => {}).then(r => {
+wf(Object.assign({ mode: process.argv[3], runId: '2026-11-26-0000' }, process.env.STUB_ACK ? { ack: process.env.STUB_ACK } : {}, process.env.STUB_HEALTH_EXC ? { healthExceptions: JSON.parse(process.env.STUB_HEALTH_EXC) } : {}), agent, parallel, () => {}, () => {}).then(r => {
   fs.writeFileSync(process.argv[4] + '/status', r.status + ' ' + r.phase)
   for (const [k, v] of Object.entries(prompts)) fs.writeFileSync(process.argv[4] + '/' + k.replace(/[^A-Za-z0-9]+/g, '_'), v)
 })
@@ -129,6 +139,13 @@ EOF
     assert_eq yes "$f" "$mode: Skill update install runs even when no used skill changed"
     [ -f "$O/Skill_update_diff_critic_1" ] && f=yes || f=no
     assert_eq no "$f" "$mode: no diff critics when no used skill changed"
+
+    # a protected development cannot be deleted by a merge: the inherited project default flag is no halt
+    gw=$(cat "$O/Promote_go_worker" 2>/dev/null)
+    assert_contains 'protected_branches/development' "$gw" "$mode: Promote go checks that development is protected"
+    assert_contains 'that alone is not a halt' "$gw" "$mode: Promote go does not halt on the inherited delete flag"
+    assert_contains 'unprotected development -> halt' "$gw" "$mode: Promote go halts on a delete flag with an unprotected development"
+    assert_not_contains 'should_remove_source_branch must be false on every MR' "$gw" "$mode: the old flag-only rule is gone"
 
     # resume = start again at phase 0 and re-check every phase
     assert_contains 'starts again at phase 0' "$(cat "$O/Preflight_worker" 2>/dev/null)" "$mode: Preflight says a rerun starts again at phase 0"
@@ -186,6 +203,94 @@ EOF
   sed "s/docana_sha: 'dcf', //" "$T/h.js" > "$T/h2.js"
   node "$T/h2.js" "$WF" run "$O" 2> "$T/err" || _fail "nodocana: stub run failed: $(head -5 "$T/err")"
   assert_eq "halted Shared state" "$(cat "$O/status" 2>/dev/null)" "no document analysis head: halts in Shared state"
+
+  # Open rollout order note in bpp-shared CLAUDE.md names a pending migration -> halt unless args.ack names every such id
+  assert_contains 'show <shared_sha>:CLAUDE.md' "$(cat "$T/run/Shared_state_worker" 2>/dev/null)" "Shared state reads CLAUDE.md at the checked-out commit"
+  assert_contains '**Open rollout order' "$(cat "$T/run/Shared_state_worker" 2>/dev/null)" "Shared state returns the Open rollout order notes"
+  assert_contains 'rollout_notes must list every paragraph' "$(cat "$T/run/Shared_state_critic_1" 2>/dev/null)" "Shared state critics check rollout_notes"
+  NOTES='[{"title":"Open rollout order - BRO-1341","ids":["20261130081512_UnmapX"],"text":"Step 1 20261130081512_UnmapX first, then 20261130104051_DropX in a later release."}]'
+  run_notes() { # name, pending JSON, ack
+    O="$T/$1"; mkdir -p "$O"
+    STUB_NOTES="$NOTES" STUB_PENDING="$2" STUB_ACK="$3" node "$T/h.js" "$WF" run "$O" 2> "$T/err" || _fail "$1: stub run failed: $(head -5 "$T/err")"
+  }
+  run_notes notes-none '["20260101000000_Other"]' ''
+  assert_eq "done Cleanup" "$(cat "$T/notes-none/status" 2>/dev/null)" "rollout note: no named migration pending -> no halt"
+  run_notes notes-hit '["20261130081512_UnmapX","20261130104051_DropX"]' ''
+  assert_eq "halted Shared state" "$(cat "$T/notes-hit/status" 2>/dev/null)" "rollout note: named migration pending -> halts in Shared state"
+  hr=$(cat "$T/notes-hit/halt" 2>/dev/null)
+  assert_contains '20261130104051_DropX (pending on staging)' "$hr" "rollout note: halt names an id only found in the note text, and its stage"
+  assert_contains 'Not acknowledged yet: 20261130081512_UnmapX, 20261130104051_DropX' "$hr" "rollout note: halt lists the ids to ack"
+  run_notes notes-partial '["20261130081512_UnmapX","20261130104051_DropX"]' 'ok 20261130081512_UnmapX'
+  assert_eq "halted Shared state" "$(cat "$T/notes-partial/status" 2>/dev/null)" "rollout note: partial ack still halts"
+  hr=$(cat "$T/notes-partial/halt" 2>/dev/null)
+  assert_contains 'Not acknowledged yet: 20261130104051_DropX' "$hr" "rollout note: partial ack names only the missing id"
+  run_notes notes-ack '["20261130081512_UnmapX","20261130104051_DropX"]' 'decided: 20261130081512_UnmapX and 20261130104051_DropX'
+  assert_eq "done Cleanup" "$(cat "$T/notes-ack/status" 2>/dev/null)" "rollout note: ack naming every id -> no halt"
+  # args.healthExceptions: the named repos are released, but their staging health and deploy never halt
+  X='bpp-agent: staging deploy job 1 failed: secret not found'
+  for mode in run dry-run; do
+    O="$T/exc-$mode"
+    mkdir -p "$O"
+    STUB_HEALTH_EXC='["bpp-agent"]' STUB_EXCEPTED="$X" node "$T/h.js" "$WF" "$mode" "$O" 2> "$T/err" || _fail "exceptions $mode: stub run failed: $(head -5 "$T/err")"
+    assert_eq "done Cleanup" "$(cat "$O/status" 2>/dev/null)" "$mode + healthExceptions: excepted findings do not halt"
+    pw=$(cat "$O/Preflight_worker" 2>/dev/null)
+    assert_contains 'Health exceptions (a human decided them for this run, temporary): ["bpp-agent"]' "$pw" "$mode + healthExceptions: Preflight gets the exception rule"
+    assert_contains 'go to excepted_findings instead' "$pw" "$mode + healthExceptions: Preflight moves their blockers to excepted_findings"
+    assert_contains 'keeps its halt' "$pw" "$mode + healthExceptions: an endpoint shared with another repo still halts"
+    assert_contains 'does not halt: return it in excepted_findings' "$(cat "$O/Watch_deploy_worker" 2>/dev/null)" "$mode + healthExceptions: Watch deploy reports instead of halting"
+    assert_contains 'Health exceptions (a human decided them' "$(cat "$O/Watch_deploy_critic_1" 2>/dev/null)" "$mode + healthExceptions: the deploy critics know the rule"
+    assert_contains "Preflight: $X" "$(cat "$O/Report_worker" 2>/dev/null)" "$mode + healthExceptions: the report gets the Preflight finding"
+    assert_contains "Watch deploy: $X" "$(cat "$O/Report_worker" 2>/dev/null)" "$mode + healthExceptions: the report gets the deploy finding"
+    assert_contains 'Health exceptions (temporary)' "$(cat "$O/Henry_ping_worker" 2>/dev/null)" "$mode + healthExceptions: the ping names the exceptions"
+    # a blocker of any other repo still halts
+    O="$T/exc-blocker-$mode"
+    mkdir -p "$O"
+    STUB_HEALTH_EXC='["bpp-agent"]' STUB_BLOCKERS='bpp-backend: staging deploy job 2 failed: boom' node "$T/h.js" "$WF" "$mode" "$O" 2> "$T/err" || _fail "exceptions+blocker $mode: stub run failed: $(head -5 "$T/err")"
+    assert_eq "halted Preflight" "$(cat "$O/status" 2>/dev/null)" "$mode + healthExceptions: another repo's blocker still halts"
+  done
+  assert_not_contains 'Health exceptions' "$(cat "$T/run/Preflight_worker" 2>/dev/null)" "no healthExceptions: prompts unchanged"
+  for bad in '"bpp-agent"' '["bpp agent"]' '[1]'; do
+    O="$T/exc-bad"
+    rm -rf "$O"; mkdir -p "$O"
+    STUB_HEALTH_EXC="$bad" node "$T/h.js" "$WF" run "$O" 2> "$T/err" || _fail "bad exceptions: stub run failed: $(head -5 "$T/err")"
+    assert_eq "halted Preflight" "$(cat "$O/status" 2>/dev/null)" "healthExceptions $bad: refused"
+    [ -f "$O/Skill_update_diff_worker" ] && f=yes || f=no
+    assert_eq no "$f" "healthExceptions $bad: no agent starts"
+  done
+
+  # read-only steps get one retry after a critic block; steps that write halt at once
+  O="$T/retry-once"
+  mkdir -p "$O"
+  STUB_BLOCK_ONCE='Promote (preview)' node "$T/h.js" "$WF" run "$O" 2> "$T/err" || _fail "retry once: stub run failed: $(head -5 "$T/err")"
+  assert_eq "done Cleanup" "$(cat "$O/status" 2>/dev/null)" "read-only step blocked once: the retry passes and the run goes on"
+  rw=$(cat "$O/Promote_preview_retry_worker" 2>/dev/null)
+  assert_contains 'RETRY (second and last attempt)' "$rw" "retry worker is told it is the last attempt"
+  assert_contains 'critic 1: counts disagree' "$rw" "retry worker gets the critics' reasons"
+  [ -f "$O/Promote_preview_retry_critic_1" ] && f=yes || f=no
+  assert_eq yes "$f" "the retry is reviewed by the critics again"
+  O="$T/retry-twice"
+  mkdir -p "$O"
+  STUB_BLOCK_ALWAYS='Promote (preview)' node "$T/h.js" "$WF" run "$O" 2> "$T/err" || _fail "retry twice: stub run failed: $(head -5 "$T/err")"
+  assert_eq "halted Promote" "$(cat "$O/status" 2>/dev/null)" "read-only step blocked twice: halts"
+  [ -f "$O/Promote_go_worker" ] && f=yes || f=no
+  assert_eq no "$f" "blocked twice: the go step never starts"
+  for step in 'Dev migrate' 'Staging migrate' 'Promote (go)' 'Merge' 'Wait green'; do
+    O="$T/noretry"
+    rm -rf "$O"; mkdir -p "$O"
+    STUB_BLOCK_ONCE="$step" node "$T/h.js" "$WF" run "$O" 2> "$T/err" || _fail "no retry $step: stub run failed: $(head -5 "$T/err")"
+    assert_contains "halted " "$(cat "$O/status" 2>/dev/null)" "live run, $step blocked once: halts"
+    assert_eq "" "$(ls "$O" | grep -i '_retry_' | head -1)" "live run, $step: no retry agent starts"
+  done
+  for step in 'Merge' 'Wait green'; do
+    O="$T/dryretry"
+    rm -rf "$O"; mkdir -p "$O"
+    STUB_BLOCK_ONCE="$step" node "$T/h.js" "$WF" dry-run "$O" 2> "$T/err" || _fail "dry retry $step: stub run failed: $(head -5 "$T/err")"
+    assert_eq "done Cleanup" "$(cat "$O/status" 2>/dev/null)" "dry run, $step blocked once (prints only): retried"
+  done
+  O="$T/dry-noretry"
+  mkdir -p "$O"
+  STUB_BLOCK_ONCE='Staging migrate' node "$T/h.js" "$WF" dry-run "$O" 2> "$T/err" || _fail "dry no retry: stub run failed: $(head -5 "$T/err")"
+  assert_eq "halted Staging migrate" "$(cat "$O/status" 2>/dev/null)" "dry run, Staging migrate blocked once: still halts"
 
   # a used skill changed -> diff critics run before the install
   O="$T/changed"

@@ -31,6 +31,10 @@ for s in "starts again at phase 0" "no jump to the halted phase" "has-sql" \
   assert_contains "$s" "$md" "mentions $s"
 done
 assert_not_contains "resumes from the halted phase" "$md" "no jump-to-phase resume"
+# phase 3 halts on pending migrations named in an "Open rollout order" note
+row3=$(printf '%s\n' "$md" | grep '^| 3 | Shared state |')
+assert_contains 'Open rollout order' "$row3" "phase 3 row names the Open rollout order note"
+assert_contains 'args.ack' "$row3" "phase 3 row names args.ack"
 # second database: document analysis has its own migrator, secrets and checks
 for s in "## Two databases" "bpp-db-document-analysis-staging" "bpp-db-document-analysis-development" \
   "BPP_DB_DOCUMENT_ANALYSIS_STAGING" "BPP_DB_DOCUMENT_ANALYSIS_DEVELOPMENT" "migration_id" \

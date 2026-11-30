@@ -1,7 +1,7 @@
 export const meta = {
   name: 'bpp-release-staging',
   description: 'BPP dev -> staging release: migrate, bump, promote, merge, deploy, SQL; critic agents gate every phase',
-  whenToUse: 'Run by the bpp-release-staging skill. args: {mode: "run"|"dry-run", runId: "<yyyy-mm-dd-hhmm>", ack?: "<note>"}',
+  whenToUse: 'Run by the bpp-release-staging skill. args: {mode: "run"|"dry-run", runId: "<yyyy-mm-dd-hhmm>", ack?: "<note>", healthExceptions?: ["<repo>", ...]}',
   phases: [
     { title: 'Skill update', detail: 'pull the skills mirror; critics review changed skills before install (BPP_RELEASE_SKILL_UPDATE on|off|report)' },
     { title: 'Preflight', detail: 'lock, tools, glab rights, DB secrets readable (bpp + document analysis), disk, previous run state, health + deploy baseline' },
@@ -30,9 +30,15 @@ const MODE = A.mode
 const RUN_ID = A.runId
 const ACK = typeof A.ack === 'string' ? A.ack : ''
 const DRY = MODE === 'dry-run'
+// Temporary, human-decided exceptions: repos that are released like every other repo (bump, MR, merge,
+// deploy), but whose staging health and deploy result never halt the run. They are reported in every run.
+const HEALTH_EXCEPTIONS = Array.isArray(A.healthExceptions) ? A.healthExceptions : (A.healthExceptions == null ? [] : null)
 
 if (MODE !== 'run' && MODE !== 'dry-run') {
   return { status: 'halted', phase: 'Preflight', summary: 'args.mode must be "run" or "dry-run"', uiConfigsSql: '', henryPing: '' }
+}
+if (!HEALTH_EXCEPTIONS || HEALTH_EXCEPTIONS.some(r => typeof r !== 'string' || !/^[A-Za-z0-9._-]+$/.test(r))) {
+  return { status: 'halted', phase: 'Preflight', summary: 'args.healthExceptions must be an array of repo names (letters, digits and ._-), e.g. ["bpp-agent"]', uiConfigsSql: '', henryPing: '' }
 }
 if (typeof RUN_ID !== 'string' || !/^[A-Za-z0-9._:-]+$/.test(RUN_ID)) {
   return { status: 'halted', phase: 'Preflight', summary: 'args.runId missing or has characters other than letters, digits and ._:- (expected yyyy-mm-dd-hhmm)', uiConfigsSql: '', henryPing: '' }
@@ -137,7 +143,7 @@ let ctx = {
   mode: MODE, runId: RUN_ID, ack: ACK, previous: null, package: null, shared_sha: null,
   pending_dev: [], pending_staging: [], docana_sha: null, docana_pending_dev: [], docana_pending_staging: [], heads: [], staging_heads: [], mrs: [], duo: [], ui_configs_sql: '', stella_sql: '',
   applied: [], promote_preview: '', sql_candidates: [], skill_update: '',
-  baseline: null, pre_move_sha: null,
+  baseline: null, pre_move_sha: null, health_exceptions: HEALTH_EXCEPTIONS, excepted_findings: [],
 }
 function ctxText() {
   return 'Run context so far (JSON):\n' + JSON.stringify(ctx, null, 2)
@@ -208,29 +214,71 @@ function Halt(title, reason, lockLost) {
   this.lockLost = !!lockLost
 }
 
+// Halt text when a pending migration is named in an "Open rollout order" note of bpp-shared CLAUDE.md
+// and args.ack does not name every such id; null when nothing blocks
+function rolloutHalt(notes, pendingDev, pendingStaging, ack) {
+  const hits = []
+  for (const n of notes || []) {
+    const ids = new Set((n.ids || []).concat((n.text || '').match(/\d{14}_[A-Za-z0-9]+/g) || []))
+    for (const id of ids) {
+      const stages = []
+      if ((pendingDev || []).includes(id)) stages.push('development')
+      if ((pendingStaging || []).includes(id)) stages.push('staging')
+      if (stages.length) hits.push({ id, stages, note: n })
+    }
+  }
+  if (!hits.length) return null
+  const flagged = [...new Set(hits.map(h => h.id))]
+  const missing = flagged.filter(id => !(ack || '').includes(id))
+  if (!missing.length) return null
+  const lines = hits.map(h => `${h.id} (pending on ${h.stages.join(' + ')}) is named in "${h.note.title}": ${(h.note.text || '').slice(0, 300)}`)
+  return `Open rollout order note in bpp-shared CLAUDE.md names pending migrations: ${lines.join(' | ')}. Decide by hand (e.g. run DbMigrator from the safe commit the note names), then rerun with args.ack naming every such id. Not acknowledged yet: ${missing.join(', ')}`
+}
+
 let cur = 'Skill update'
 async function gate(idx, body, rules, opts) {
   const o = opts || {}
   const title = TITLES[idx]
   cur = title
   const label = o.label || title
-  const r = await agent(workerPrompt(idx, title, body, rules), { schema: workerSchema(o.extra), label: `${label}: worker`, phase: title })
-  if (!r) throw new Halt(title, `${label}: worker returned no result`)
-  if (r.applied && r.applied.length) ctx.applied = ctx.applied.concat(r.applied)
-  if (r.lock_lost) throw new Halt(title, `${label}: another run holds the release lock (state.sh lock exit 7)`, true)
-  if (r.halt || !r.ok) throw new Halt(title, `${label}: ${r.reason || 'worker reported not ok'}`)
-  if (o.critics === 0) return r
-  await review(idx, rules, r, o.critics || 2, label)
-  return r
+  const n = o.critics || 2
+  // opts.readOnly: this step writes nothing (no DB, GitLab, git or state write), so a critic block gets the
+  // worker one more attempt with the critics' reasons before the run halts. Steps that write never retry.
+  let feedback = ''
+  for (let attempt = 1; ; attempt++) {
+    const tag = attempt === 1 ? label : `${label} (retry)`
+    const r = await agent(workerPrompt(idx, title, body + feedback, rules), { schema: workerSchema(o.extra), label: `${tag}: worker`, phase: title })
+    if (!r) throw new Halt(title, `${tag}: worker returned no result`)
+    if (r.applied && r.applied.length) ctx.applied = ctx.applied.concat(r.applied)
+    if (r.lock_lost) throw new Halt(title, `${tag}: another run holds the release lock (state.sh lock exit 7)`, true)
+    if (r.halt || !r.ok) throw new Halt(title, `${tag}: ${r.reason || 'worker reported not ok'}`)
+    if (o.critics === 0) return r
+    const blocks = await criticBlocks(idx, rules, r, n, tag)
+    if (!blocks.length) {
+      log(`${tag}: approved (${n} critics)`)
+      return r
+    }
+    if (!o.readOnly || attempt > 1) throw new Halt(title, `${tag}: blocked by critics${attempt > 1 ? ' again after one retry' : ''} - ${blocks.join(' | ')}`)
+    log(`${label}: blocked by critics; read-only step, one retry - ${blocks.join(' | ')}`)
+    feedback = `
+
+RETRY (second and last attempt): this step writes nothing, so it runs once more. The critics blocked your first result for the reasons below. Redo the whole task from scratch with fresh commands; do not reuse the earlier numbers. Make sure summary, evidence and every returned list and count agree with each other.
+- ${blocks.join('\n- ')}`
+  }
+}
+
+// n critics read a result; returns one line per block (empty = all approve)
+async function criticBlocks(idx, rules, result, n, label) {
+  const title = TITLES[idx]
+  const votes = await parallel(LENSES.slice(0, n).map((l, i) => () =>
+    agent(criticPrompt(idx, title, rules, result, l), { schema: CRITIC, label: `${label}: critic ${i + 1}`, phase: title })))
+  return votes.map((v, i) => (!v ? `critic ${i + 1}: no verdict` : (v.block ? `critic ${i + 1}: ${v.reason}` : null))).filter(Boolean)
 }
 
 // n critics read a result; any block halts
 async function review(idx, rules, result, n, label) {
-  const title = TITLES[idx]
-  const votes = await parallel(LENSES.slice(0, n).map((l, i) => () =>
-    agent(criticPrompt(idx, title, rules, result, l), { schema: CRITIC, label: `${label}: critic ${i + 1}`, phase: title })))
-  const blocks = votes.map((v, i) => (!v ? `critic ${i + 1}: no verdict` : (v.block ? `critic ${i + 1}: ${v.reason}` : null))).filter(Boolean)
-  if (blocks.length) throw new Halt(title, `${label}: blocked by critics - ${blocks.join(' | ')}`)
+  const blocks = await criticBlocks(idx, rules, result, n, label)
+  if (blocks.length) throw new Halt(TITLES[idx], `${label}: blocked by critics - ${blocks.join(' | ')}`)
   log(`${label}: approved (${n} critics)`)
 }
 
@@ -273,7 +321,8 @@ const R = {
 - Disk: at least 10 GB free in $HOME.
 - No other release run holds the lock file (state.sh lock exit 7 -> halt).
 - Health + deploy baseline, before any write: release repos = every active repo with a staging branch whose development head differs from its staging head, plus every repo with an open Development -> Staging MR. For each: its Traefik hosts (health-map.sh hosts) and its latest staging deploy job (newest job named like deploy across the last 5 staging pipelines, retried jobs included). Gatus staging statuses via bpp-go-health (health.sh json) mapped with health-map.sh map.
-- Halt in Preflight, before any write, when an endpoint of a release repo is unhealthy (release_unhealthy) or a release repo's latest staging deploy job failed; the reason names repo, endpoint, job id and the first error line. Unhealthy endpoints of other repos are known (report only); release repos without a Gatus endpoint are unmapped (report only).
+- Halt in Preflight, before any write, when an endpoint of a release repo is unhealthy (release_unhealthy) or a release repo's latest staging deploy job failed; the reason names repo, endpoint, job id and the first error line. Unhealthy endpoints of other repos are known (report only); release repos without a Gatus endpoint are unmapped (report only).${HEALTH_EXCEPTIONS.length ? `
+- Health exceptions (a human decided them for this run, temporary): ${JSON.stringify(HEALTH_EXCEPTIONS)}. These repos are released like every other repo, but an unhealthy endpoint that maps only to them, or their failed staging deploy job, is NOT a halt: report it under excepted_findings, word for word, and go on. An endpoint that also maps to a repo outside this list keeps its halt. Nothing else is relaxed for them.` : ''}
 - Report promotion MRs whose head pipeline is skipped (report only; Wait green handles them).
 - Previous run state: a halt records phase, reason, and what is already applied. A rerun starts again at phase 0 and re-checks every phase (no jump to the halted phase), or reports that a human must decide. SQL files recorded in state (state.sh has-sql) are never run again.`,
   pull: `- bpp-pull-all-dev. Halt if bpp-shared or bpp-backend were skipped (or are not on development afterwards).`,
@@ -283,7 +332,8 @@ const R = {
 - Halt if a DB already has a migration id that the checked-out bpp-shared commit does not contain (DB ahead of the package).
 - Record each repo's development head; the merge phase merges with sha=<recorded head> so GitLab refuses an MR that moved.
 - Document analysis has its own database and its own EF migrations (bpp-document-analysis, ${DOCANA_MIG}); bpp-shared's migrations never touch it. List the migrations its dev and staging DBs lack against the recorded development head of bpp-document-analysis (its __EFMigrationsHistory has snake_case columns: migration_id). Halt if one of these DBs has a migration id that commit does not contain.
-- The critics' old-code check covers the document analysis migrations too: they also run before the merge.`,
+- The critics' old-code check covers the document analysis migrations too: they also run before the merge.
+- Open rollout order notes: rollout_notes must list every paragraph of CLAUDE.md at shared_sha (git show <shared_sha>:CLAUDE.md) that starts with "**Open rollout order", with all migration ids it names. A pending migration named in such a note halts the run unless args.ack names every such id; the workflow checks this from rollout_notes, so block only when rollout_notes is incomplete or read from another commit.`,
   local: `- migrate-stage.sh local from that bpp-shared state. Halt on failure.
 - bpp-shared HEAD must still be the phase 3 commit; else halt.
 - Then migrate-stage.sh local --db document-analysis from a worktree of bpp-document-analysis at its phase 3 commit. Halt on failure.`,
@@ -306,7 +356,7 @@ const R = {
 - Document analysis restart guard: when phase 3 found pending document analysis migrations for staging, bpp-document-analysis must have a promotion MR; missing -> halt.
 - Conflicts: the skill's step 6b back-merge in a worktree; an unresolved conflict -> halt.
 - New development heads may only differ from the recorded ones by this phase's own commits (version bumps, back-merges); any other new commit -> halt.
-- MRs: should_remove_source_branch must be false on every MR.`,
+- MRs: the merge must never be able to delete the source branch development. Per MR one of these must hold, with the API output as evidence: (a) development is a protected branch of that project (glab api projects/<id>/protected_branches/development) - GitLab then offers no "delete source branch" option and does not delete it, whatever the MR's flags say (MRs created through the API inherit force_remove_source_branch=true from the project default; that alone is not a halt); or (b) should_remove_source_branch and force_remove_source_branch are both false or null. An MR with a delete flag set on an unprotected development -> halt. Phase 10 passes should_remove_source_branch=false in every merge on top of this.`,
   ui: `- For every UI promotion MR: package.json version on development > staging (and > main), lock entries match (the promote skill's post-bump check, re-run). Halt on mismatch.`,
   wait: `- Poll every promotion MR: pipeline success, detailed_merge_status=mergeable. One retry of a failed job; still red -> halt. Bounded wait (90 min) -> halt on timeout.
 - A head pipeline with status skipped is not green. If the MR head commit message contains [skip ci] or [ci skip]: push one empty commit "chore: run CI after a skipped commit" to that repo's development (worktree, no force; dry run prints it), record it in applied, and keep waiting; still skipped after that -> halt. Any other skipped pipeline -> halt.
@@ -325,7 +375,8 @@ const R = {
 - Merging while any promotion MR is red, conflicting or un-computed is an anti-goal.`,
   deploy: `- Each merged repo's staging pipeline and deploy job to success (bounded wait 60 min); a failed one -> halt.
 - Then bpp-go-health staging, compared with the Preflight baseline (health-map.sh diff): halt only on endpoints that were healthy (or absent) at baseline and are still unhealthy once their fail_since + 15 minutes has passed (bounded polling; never "done" while one is still unhealthy). Endpoints already unhealthy at baseline are known: list them, no halt.
-- When document analysis migrations were applied on staging in phase 9, bpp-document-analysis must be among the merged repos and its staging pipeline must have deployed (the old containers cache enum labels and columns until they are replaced); else halt.`,
+- When document analysis migrations were applied on staging in phase 9, bpp-document-analysis must be among the merged repos and its staging pipeline must have deployed (the old containers cache enum labels and columns until they are replaced); else halt.${HEALTH_EXCEPTIONS.length ? `
+- Health exceptions (a human decided them for this run, temporary): ${JSON.stringify(HEALTH_EXCEPTIONS)}. These repos are released like every other repo, but an unhealthy endpoint that maps only to them, or their failed staging pipeline or deploy job after the merge, is NOT a halt: report it under excepted_findings, word for word, and go on. An endpoint that also maps to a repo outside this list keeps its halt. Nothing else is relaxed for them.` : ''}`,
   ui_configs: `- Run the staging statements marked "changed by this promotion" for cockpit and kundenportal (the promote skill's SQL) through run-stage-sql.sh staging; then the read-only check SELECT.
 - Never stella: it waits for the store release.
 - Before the staging DbMigrator applied the ui_configs migration the table does not exist: halt instead of running SQL that fails.`,
@@ -400,7 +451,7 @@ Then verify the installed files match the mirror (diff) and list them in evidenc
    d. Deploys: for each release repo: glab api "projects/<enc>/pipelines?ref=staging&per_page=5", then for those pipelines glab api "projects/<enc>/pipelines/<id>/jobs?per_page=100&include_retried=true"; take the newest job whose name contains "deploy". Record {repo, pipeline, job, status}; for status failed also the first error line of its trace (glab api projects/<enc>/jobs/<job>/trace, ANSI stripped, first line matching error|not found|failed). Write the list to ${BDIR}/deploys.json. A repo without any deploy job: status "none".
    e. Skipped: open promotion MRs whose head_pipeline.status is "skipped" -> skipped_mrs ["<repo>!<iid>"] (report only).
    f. baseline = {release_repos, map: <map.json>, deploys: <deploys.json>, skipped_mrs}; return it as baseline (the files above keep it for phase 11).
-   g. release_blockers = one line per map.json release_unhealthy entry ("<repo>: endpoint <key> (<host>) unhealthy since <fail_since>") and per deploy with status failed ("<repo>: staging deploy job <job> failed: <first error line>"). Non-empty -> halt: true with all of them in the reason. known_unhealthy and unmapped go into the summary only.
+   g. release_blockers = one line per map.json release_unhealthy entry ("<repo>: endpoint <key> (<host>) unhealthy since <fail_since>") and per deploy with status failed ("<repo>: staging deploy job <job> failed: <first error line>"). ${HEALTH_EXCEPTIONS.length ? `Lines about a repo in the health exceptions ${JSON.stringify(HEALTH_EXCEPTIONS)} (for an endpoint: every repo it maps to is in that list) go to excepted_findings instead, same wording; they do not halt. ` : ''}Non-empty -> halt: true with all of them in the reason. known_unhealthy and unmapped go into the summary only.
 8. Only when step 7 found no release_blockers: ${DRY ? 'DRY RUN: do not run state.sh new.' : `If the previous state is halted: copy ${SDIR}/state.json to ${SDIR}/state-<its run_id>.json first. If the previous state is absent, done, or halted (and copied): ${STATE} new ${RUN_ID} (it keeps the sql_applied list of a run that did not finish, so no SQL runs twice). If it already has run_id ${RUN_ID}, keep it. Then record phase 0 writes: ${STATE} add-applied "<text>" for each of ${JSON.stringify(ctx.applied)}, and store the baseline: ${STATE} set-baseline '<the step 7 baseline JSON, compact>'.`}
 A rerun after a halt starts again at phase 0 and re-checks every phase; there is no jump to the halted phase.`, R.preflight, {
     critics: 2,
@@ -408,12 +459,17 @@ A rerun after a halt starts again at phase 0 and re-checks every phase; there is
       previous_halt: { type: 'string' }, previous_applied: { type: 'array', items: { type: 'string' } },
       baseline: { type: 'object' },
       release_blockers: { type: 'array', items: { type: 'string' } },
+      excepted_findings: { type: 'array', items: { type: 'string' }, description: 'health or deploy findings of repos in args.healthExceptions: reported, never a halt' },
       skipped_mrs: { type: 'array', items: { type: 'string' } },
     },
   })
   if (pf.previous_halt) ctx.previous = { halt: pf.previous_halt, applied: pf.previous_applied || [] }
   if (pf.release_blockers && pf.release_blockers.length) throw new Halt('Preflight', `release repo unhealthy or its staging deploy failed (before any write): ${pf.release_blockers.join(' | ')}`)
   ctx.baseline = pf.baseline || null
+  if (pf.excepted_findings && pf.excepted_findings.length) {
+    ctx.excepted_findings = pf.excepted_findings.map(f => `Preflight: ${f}`)
+    log(`Preflight: not a halt (health exception): ${pf.excepted_findings.join(' | ')}`)
+  }
   if (pf.skipped_mrs && pf.skipped_mrs.length) log(`Preflight: skipped head pipelines (Wait green handles them): ${pf.skipped_mrs.join(', ')}`)
 
   const resumeNote = ctx.previous ? '\nA previous run halted (see run context "previous"). This run starts again at phase 0 and re-checks every phase; re-check its applied work instead of assuming it: migrations are idempotent, SQL recorded in state (has-sql) is skipped, open promotion MRs are reused, already-merged MRs are not merged again.' : ''
@@ -434,7 +490,8 @@ A rerun after a halt starts again at phase 0 and re-checks every phase; there is
 8. Document analysis DB (its own database and migrations; bpp-shared's do not apply to it): docana_sha = the development head of bpp-document-analysis from step 7 (not in the manifest -> git -C ${DOCANA} ls-remote origin refs/heads/development; no such repo or branch -> halt). In ${DOCANA}: git fetch origin, then list the migration ids at that commit: git ls-tree --name-only <docana_sha>:${DOCANA_MIG} (the <timestamp>_<Name>.cs files, without .Designer.cs and the ModelSnapshot).
 9. Applied there: bash ${LIB}/run-stage-sql.sh --readonly --db document-analysis development ${DOCANA_HISTORY} and the same for staging (snake_case column, unlike the bpp DB).
 10. docana_pending_dev / docana_pending_staging = ids at docana_sha missing in that DB. Halt if a DB has an id the commit lacks. For each pending migration put "git -C ${DOCANA} show <docana_sha>:<path of the .cs with Up()>" in evidence, so critics can read it.
-${DRY ? '' : `11. ${STATE} set-package <version>, then ${STATE} set-heads '<JSON object {"<repo>": "<development sha>", ...}>' built from heads, then ${STATE} add-applied "phase 3: bpp-shared checked out at <sha> (package <version>)".`}`, R.shared, {
+11. Rollout notes: git -C ${SHARED} show <shared_sha>:CLAUDE.md (the file at that commit, not another working tree). Each paragraph that starts with "**Open rollout order" is one note: return them all in rollout_notes as {title: its bold lead, ids: every migration id it names (pattern <14 digits>_<Name>), text: the whole paragraph}; none -> []. Do not halt for these notes yourself; the workflow compares them with the pending lists and args.ack.
+${DRY ? '' : `12. ${STATE} set-package <version>, then ${STATE} set-heads '<JSON object {"<repo>": "<development sha>", ...}>' built from heads, then ${STATE} add-applied "phase 3: bpp-shared checked out at <sha> (package <version>)".`}`, R.shared, {
     critics: 3,
     extra: {
       package: { type: 'string' }, shared_sha: { type: 'string' }, pre_move_sha: { type: 'string' },
@@ -445,6 +502,11 @@ ${DRY ? '' : `11. ${STATE} set-package <version>, then ${STATE} set-heads '<JSON
       docana_pending_staging: { type: 'array', items: { type: 'string' } },
       heads: HEADS,
       staging_heads: HEADS,
+      rollout_notes: {
+        type: 'array',
+        description: 'every "**Open rollout order" paragraph of CLAUDE.md at shared_sha',
+        items: { type: 'object', properties: { title: { type: 'string' }, ids: { type: 'array', items: { type: 'string' } }, text: { type: 'string' } }, required: ['title', 'ids', 'text'] },
+      },
     },
   })
   ctx.package = ss.package || null
@@ -459,6 +521,9 @@ ${DRY ? '' : `11. ${STATE} set-package <version>, then ${STATE} set-heads '<JSON
   ctx.staging_heads = ss.staging_heads || []
   if (!ctx.package || !ctx.shared_sha || !ctx.heads.length || !ctx.staging_heads.length) throw new Halt('Shared state', 'package, shared sha, development heads or staging heads missing from the result')
   if (!ctx.docana_sha) throw new Halt('Shared state', 'development head of bpp-document-analysis (docana_sha) missing from the result')
+  if (!Array.isArray(ss.rollout_notes)) throw new Halt('Shared state', 'rollout_notes missing from the result')
+  const rollout = rolloutHalt(ss.rollout_notes, ctx.pending_dev, ctx.pending_staging, ACK)
+  if (rollout) throw new Halt('Shared state', rollout)
 
   // 4. Local migrate
   phase('Local migrate')
@@ -487,7 +552,7 @@ Afterwards list every consumer with its result (bumped / already current / skipp
   phase('Promote')
   const pp = await gate(7, `Use the Skill tool to load bpp-promote-dev-to-staging, direction development -> staging. Run it up to and including its step 4 Preview, then STOP: do not answer the go, create nothing, push nothing.
 Return the preview verbatim in preview, and the repo list it would promote. Check the restart guard: pending_staging = ${JSON.stringify(ctx.pending_staging)}; if non-empty, every .NET consumer (BPP.*/Directory.Build.props has <BppSharedVersion>) with a staging branch must be in the preview list or already have an open promotion MR. Document analysis restart guard: docana_pending_staging = ${JSON.stringify(ctx.docana_pending_staging)}; if non-empty, bpp-document-analysis must be in the preview list or already have an open promotion MR.`, R.promotePreview, {
-    label: 'Promote (preview)', critics: 2,
+    label: 'Promote (preview)', critics: 2, readOnly: true,
     extra: { preview: { type: 'string' }, repos: { type: 'array', items: { type: 'string' } } },
   })
   ctx.promote_preview = pp.preview || ''
@@ -508,7 +573,7 @@ Record the new heads: ${STATE} set-heads '<JSON object {"<repo>": "<sha>", ...}>
 
   // 7. UI versions
   phase('UI versions')
-  await gate(8, `For every UI promotion MR in the run context (kind ui)${DRY ? ', or in dry run every UI repo from the approved preview,' : ''}: read package.json (and the bumped project package.json the promote skill names, e.g. bpp-stella-ui's) on development, staging and main via glab api files/.../raw. Version on development must be > staging and > main (semver). Re-run the promote skill's post-bump check for the lock entries (package-lock.json root + packages[""] versions match package.json). Put each version triple in evidence.`, R.ui)
+  await gate(8, `For every UI promotion MR in the run context (kind ui)${DRY ? ', or in dry run every UI repo from the approved preview,' : ''}: read package.json (and the bumped project package.json the promote skill names, e.g. bpp-stella-ui's) on development, staging and main via glab api files/.../raw. Version on development must be > staging and > main (semver). Re-run the promote skill's post-bump check for the lock entries (package-lock.json root + packages[""] versions match package.json). Put each version triple in evidence.`, R.ui, { readOnly: true })
 
   // 8. Wait green
   phase('Wait green')
@@ -520,6 +585,7 @@ A failed job: retry it once (glab api -X POST projects/<id>/jobs/<job id>/retry)
 head_pipeline.status "skipped" is not green. Read the MR head commit message (glab api projects/<id>/repository/commits/<sha>): it contains [skip ci] or [ci skip] -> once per repo, in a new worktree of the repo on origin/development: git commit --allow-empty -m "chore: run CI after a skipped commit" plus the commit trailer, git push origin HEAD:development (no force), remove the worktree, ${STATE} add-applied "phase 8: empty CI commit <sha> on <repo> development", and update that repo's recorded head to the new sha (${STATE} set-heads with the full object). Then keep polling. Still skipped after that, or skipped without such a message -> halt.
 At the end return heads: git ls-remote origin refs/heads/development for every repo in the run context heads (they include any empty CI commit pushed above), with git log old..new proof that a changed head differs only by that commit.
 An MR whose only blocker is a Duo requested_changes review (pipeline green, no conflicts): do not halt; return it in duo_mrs with every Duo finding verbatim (discussion notes from GitLabDuo).`, R.wait, {
+    readOnly: DRY,   // the dry run only prints the poll; a live run retries jobs and may push a CI commit
     critics: 2,
     extra: {
       heads: HEADS,
@@ -559,15 +625,19 @@ ${sqlId('staging')}${dryNote('migrate-stage.sh staging (either database), the gi
   await gate(11, `Merge every promotion MR that is not on the Duo path: glab api -X PUT "projects/<id>/merge_requests/<iid>/merge" -f sha=<recorded development head of that repo> -f should_remove_source_branch=false
 After each merge: ${DRY ? '(dry run: nothing)' : `${STATE} add-applied "phase 10: merged <repo>!<iid>"`}. A refused merge -> stop at once and halt, listing the MRs already merged.
 Duo path (critics judged every finding a non-issue): ${JSON.stringify(ctx.duo)}. For each: add an MR note with the critics' reasons, close the MR (glab api -X PUT projects/<id>/merge_requests/<iid> -f state_event=close), then in a new worktree of the repo on origin/staging: git merge --no-ff <recorded development head> -m "Merge development into staging (release ${RUN_ID})" plus the commit trailer, git push origin HEAD:staging (no force), remove the worktree.
-Finally verify development still exists in every repo: git ls-remote origin refs/heads/development non-empty; if missing, recreate is a human decision -> halt.${dryNote('any merge, close, note or push')}`, R.merge, { critics: 3 })
+Finally verify development still exists in every repo: git ls-remote origin refs/heads/development non-empty; if missing, recreate is a human decision -> halt.${dryNote('any merge, close, note or push')}`, R.merge, { critics: 3, readOnly: DRY })
 
   // 11. Watch deploy
   phase('Watch deploy')
-  await gate(12, `1. For every repo merged in phase 10: wait for its newest staging pipeline (glab api projects/<id>/pipelines?ref=staging) and its deploy job to reach success, polling every 2 minutes, at most 60 minutes. Failed -> halt naming the repo, job id and first error line.
+  const wd = await gate(12, `1. For every repo merged in phase 10: wait for its newest staging pipeline (glab api projects/<id>/pipelines?ref=staging) and its deploy job to reach success, polling every 2 minutes, at most 60 minutes. Failed -> halt naming the repo, job id and first error line.
 2. Health against the Preflight baseline (${BDIR}): ${HEALTH} json > ${BDIR}/statuses-now.json; ${HMAP} map ${BDIR}/statuses-now.json ${BDIR}/hosts.tsv <release repos from ${BDIR}/repos.txt, comma-separated> > ${BDIR}/map-now.json; ${HMAP} diff ${BDIR}/map.json ${BDIR}/map-now.json.
 3. new_unhealthy (healthy or absent at baseline, unhealthy now): re-run step 2 every 3 minutes. An endpoint that turns healthy is done. An endpoint still unhealthy once its fail_since + 15 minutes has passed -> halt naming endpoint, host and repos. Keep polling until every new_unhealthy endpoint is either healthy or past fail_since + 15 minutes (bounded: at most 10 rounds, each Bash call under 10 minutes; reaching the bound with one still unhealthy -> halt). You may never return ok while a new_unhealthy endpoint is still unhealthy. known_unhealthy (already unhealthy at baseline): list them in summary, no halt.
 Document analysis: docana_pending_staging = ${JSON.stringify(ctx.docana_pending_staging)}; if non-empty, bpp-document-analysis must be one of those repos and its staging pipeline must have run its deploy job; else halt.
-Baseline from Preflight (run context baseline): use the files in ${BDIR}; if they are missing, halt (no baseline to compare with).${dryNote('nothing (no merge happened); still run steps 2-3 read-only')}`, R.deploy)
+Baseline from Preflight (run context baseline): use the files in ${BDIR}; if they are missing, halt (no baseline to compare with).${dryNote('nothing (no merge happened); still run steps 2-3 read-only')}${HEALTH_EXCEPTIONS.length ? `\nHealth exceptions ${JSON.stringify(HEALTH_EXCEPTIONS)}: wait for their staging pipeline and deploy job like for every other repo, but a failure there, or a new unhealthy endpoint that maps only to them, does not halt: return it in excepted_findings (repo, job id or endpoint, first error line) and say it in the summary.` : ''}`, R.deploy, { extra: { excepted_findings: { type: 'array', items: { type: 'string' } } } })
+  if (wd.excepted_findings && wd.excepted_findings.length) {
+    ctx.excepted_findings = ctx.excepted_findings.concat(wd.excepted_findings.map(f => `Watch deploy: ${f}`))
+    log(`Watch deploy: not a halt (health exception): ${wd.excepted_findings.join(' | ')}`)
+  }
 
   // 12. ui_configs
   phase('ui_configs')
@@ -616,7 +686,7 @@ ${sqlId('staging')}${dryNote('any of them')}`, R.manual, { label: 'Manual SQL (f
 
   // 14. Henry ping
   phase('Henry ping')
-  const hp = await gate(15, `Build the release ping. Write the body with the Write tool to ${SDIR}/ping-${RUN_ID}.txt (expand $HOME):
+  const hp = await gate(15, `${HEALTH_EXCEPTIONS.length ? `This run had health exceptions for ${JSON.stringify(HEALTH_EXCEPTIONS)}. The ping body must start with a section "Health exceptions (temporary)": the repos, and every line of the run context excepted_findings word for word (or "no finding in this run").\n` : ''}Build the release ping. Write the body with the Write tool to ${SDIR}/ping-${RUN_ID}.txt (expand $HOME):
 - released: every promotion MR (url) and the versions (BPP.Shared.NET ${ctx.package}, UI versions from phase 7)
 - go-stella app version that now needs submitting/unlocking in App Store + Play Store (read projects/bpp-stella-app/package.json on bpp-stella-ui staging)
 - the stella ui_configs statement to run after the store release: ${ctx.stella_sql || '(take it from the run context ui_configs_sql)'}
@@ -626,7 +696,7 @@ Return ping = the output verbatim.`, R.ping, { critics: 2, extra: { ping: { type
 
   // 15. Report
   phase('Report')
-  const rp = await gate(16, `Write the final report: phases passed, MRs merged, DB changes on development and staging for both databases (bpp and document analysis), SQL run, ui_configs, open TODOs (store release, stella ui_configs; and, when document analysis migrations were applied on development but bpp-document-analysis got no new development commit in this run, "recreate the BPP.DocumentAnalysis.App containers on development"), and the phase 0 result as one line, word for word: ${ctx.skill_update}. ${DRY ? 'DRY RUN: do not run state.sh done; list every WOULD RUN command from the run context instead.' : `Then: ${STATE} done and show ${STATE} get.`}`, R.report, { critics: 2 })
+  const rp = await gate(16, `${HEALTH_EXCEPTIONS.length ? `This run had health exceptions for ${JSON.stringify(HEALTH_EXCEPTIONS)}: start the report with a section "Health exceptions (temporary)" that names the repos and lists every line of the run context excepted_findings word for word (or "no finding in this run"), and add "remove the health exception once the repo is healthy on staging" to the open TODOs.\n` : ''}Write the final report: phases passed, MRs merged, DB changes on development and staging for both databases (bpp and document analysis), SQL run, ui_configs, open TODOs (store release, stella ui_configs; and, when document analysis migrations were applied on development but bpp-document-analysis got no new development commit in this run, "recreate the BPP.DocumentAnalysis.App containers on development"), and the phase 0 result as one line, word for word: ${ctx.skill_update}. ${DRY ? 'DRY RUN: do not run state.sh done; list every WOULD RUN command from the run context instead.' : `Then: ${STATE} done and show ${STATE} get.`}`, R.report, { critics: 2 })
 
   // 16. Cleanup
   phase('Cleanup')

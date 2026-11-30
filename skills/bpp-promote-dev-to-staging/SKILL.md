@@ -488,6 +488,8 @@ Omit empty categories. Pass it via `-f description="$DESC"` on the POST. If the 
 
 Only for repos with `NDIFFS[$repo] > 0` AND no existing open MR. Declare `declare -A MR_IID` before the loop.
 
+Every MR is created with `remove_source_branch=false`: the source is a stage branch (`development`, `staging`), which must never be deleted by a merge. Without it the MR inherits the project default "delete source branch" (`force_remove_source_branch: true` in the API); GitLab ignores that for a protected branch, but the flag should not be there at all.
+
 **Repos in the bump table first get the patch-version bump** (see "Version bump" section above — guard, bump, commit on `$SRC`, post-bump check; `bpp-stella-ui` on development → staging also the go-stella app minor bump), then the MR:
 
 ```bash
@@ -500,6 +502,7 @@ for repo in "${REPOS[@]}"; do
     -f target_branch="$TGT" \
     -f title="$TITLE" \
     -f labels="$LABEL" \
+    -f remove_source_branch=false \
     -f description="${DESC[$repo]}" 2>&1)
   iid=$(echo "$result" | jq -r '.iid // empty')
   url=$(echo "$result" | jq -r '.web_url // empty')

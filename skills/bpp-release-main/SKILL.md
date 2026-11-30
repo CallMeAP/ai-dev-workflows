@@ -46,6 +46,10 @@ covers the pre-deploy SQL.
 Point out any migration that drops or renames a column, table or enum value: the old main code runs
 against the new schema for a few minutes before the deploy.
 
+If the delta has a migration named in an "Open rollout order" note of bpp-shared `CLAUDE.md` (read it
+at the staging commit: `git -C "$HOME/Entwicklung/bpp/bpp-shared" show HEAD:CLAUDE.md` after the
+checkout), show that note in full and do not suggest running DbMigrator until the user decides.
+
 ### Step 3. Wait: the user migrates prod by hand
 
 Tell the user to run DbMigrator from the bpp-shared checkout of step 2 against the main DB with their

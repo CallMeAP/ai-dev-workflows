@@ -38,6 +38,9 @@ assert_contains "pgAdmin" "$TEXT" "user runs SQL in pgAdmin"
 assert_contains "henry-ping.sh" "$TEXT" "prints the Henry ping"
 assert_contains "should_remove_source_branch=false" "$TEXT" "merge keeps the source branch"
 
+step2=$(awk '/^### Step 2[.:] /{on=1;next} /^### /{on=0} on' "$F")
+assert_contains 'Open rollout order' "$step2" "step 2 checks Open rollout order notes"
+assert_contains 'do not suggest running DbMigrator until the user decides' "$step2" "step 2 holds DbMigrator until the user decides"
 assert_not_contains "migrate-stage.sh" "$TEXT" "never calls migrate-stage.sh"
 assert_not_contains "run-stage-sql.sh" "$TEXT" "never calls run-stage-sql.sh"
 assert_not_contains "$HOME/" "$TEXT" "no literal home path"

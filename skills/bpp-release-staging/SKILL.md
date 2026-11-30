@@ -14,6 +14,9 @@ The same skill runs on both; only the secret backend differs (see Secrets setup)
 The work is a saved workflow, `workflow.js` in this folder. Each phase is one worker agent; 2 critic
 agents (3 for Shared state, Staging migrate, Merge, Manual SQL) check its result before the next phase
 starts. Any critic `block`, or a worker that reports `halt` / not `ok`, halts the run.
+One exception: a step that writes nothing (Promote preview, UI versions; in a dry run also Wait green and
+Merge, which only print) gets one retry when critics block it. The worker redoes the step with the
+critics' reasons, the critics review again, and a second block halts. Steps that write never retry.
 
 Phases, in order:
 
@@ -22,7 +25,7 @@ Phases, in order:
 | 0 | Skill update | switch `BPP_RELEASE_SKILL_UPDATE` (`on`, `off` or `report`, default `on`). `on`: every run pulls + installs the skills mirror; only changed skills this run uses get a critic diff review first. `off`: no pull, no install, the report says "skill update off". `report`: pulls into a temp clone and lists which used skills differ, never installs |
 | 1 | Preflight | glab auth + Maintainer rights, dotnet, psql, secrets of both databases readable (with a timeout), disk, lock, previous state; health + deploy baseline: halt **before any write** if a release repo's endpoint is unhealthy or its last staging deploy failed (`lib/health-map.sh`) |
 | 2 | Pull | `bpp-pull-all-dev`; halt if bpp-shared or bpp-backend were skipped |
-| 3 | Shared state | newest `BPP.Shared.NET` package → its bpp-shared commit; record the pre-move SHA, then checkout; pending migrations for dev + staging; record each repo's `development` head; pending document analysis migrations for dev + staging at the `development` head of bpp-document-analysis |
+| 3 | Shared state | newest `BPP.Shared.NET` package → its bpp-shared commit; record the pre-move SHA, then checkout; pending migrations for dev + staging; record each repo's `development` head; pending document analysis migrations for dev + staging at the `development` head of bpp-document-analysis; halts when a pending migration is named in an "Open rollout order" note of bpp-shared `CLAUDE.md` (at that commit), unless `args.ack` names every such migration id |
 | 4 | Local migrate | `lib/migrate-stage.sh local`, then `lib/migrate-stage.sh local --db document-analysis` |
 | 5 | Dev migrate | `lib/migrate-stage.sh development`, then `lib/migrate-stage.sh development --db document-analysis`, then new bpp-backend StageSql files whose header lists `development` (pre-deploy, then post-deploy) via `lib/run-stage-sql.sh development` |
 | 5b | Bump shared | `bpp-bump-shared-version` to exactly the phase 3 package |
@@ -93,7 +96,7 @@ These change the standing rules **only while this skill runs**. Everywhere else 
 - Never merge a promotion MR that is red, conflicting or not yet computed.
 - Never run SQL no critic looked at, or SQL whose `stages:` header does not list `staging`.
 - Never run the `stella` ui_configs statement; it waits for the store release.
-- Any critic `block` halts. All critics must approve.
+- Any critic `block` halts; a read-only step gets one retry first (see Overview). All critics must approve.
 - A halt always says where it stopped and what is already applied (e.g. "staging DB migrated, MRs not merged").
 
 ## How to run
@@ -107,6 +110,24 @@ Dry run first on every new machine, and after any change to this skill:
 Workflow({scriptPath: "$HOME/.claude/skills/bpp-release-staging/workflow.js",
           args: {mode: "dry-run", runId: "2026-11-26-0900"}})
 ```
+
+### Health exceptions (temporary)
+
+Preflight halts when a release repo is unhealthy on staging or its last staging deploy failed, and
+phase 11 halts when a deploy fails or an endpoint turns unhealthy. When one repo is known to be broken
+on staging for a reason outside the release, and a human decides the release must not wait for it, pass
+its name in `healthExceptions`:
+
+```
+args: {mode: "run", runId: "2026-11-27-2300", healthExceptions: ["bpp-agent"]}
+```
+
+- The repo is released like every other repo: shared bump, promotion MR, merge, deploy.
+- Its unhealthy endpoints and its failed staging deploy job are reported as `excepted_findings`, in
+  Preflight and in phase 11, and never halt. An endpoint that also maps to a repo outside the list
+  keeps its halt.
+- Every run names the exceptions and their findings at the top of the report and of the Henry ping.
+- It is meant to be removed again: take the repo out of the list once it is healthy on staging.
 
 `dry-run` still does local git updates, because it needs current code: the pull (`bpp-pull-all-dev`),
 the bpp-shared checkout and its restore, and the skills mirror pull + install. Only DB writes
