@@ -257,14 +257,34 @@ const dog = (): string =>
   '<path d="M-8 -4v4m4 -4v4m8 -4v4m4 -4v4" stroke="#3e2718" stroke-width="2" stroke-linecap="round"/>' +
   '<path d="M-10 -7q-5 -3 -4 -8" stroke="#5b3a26" stroke-width="2" fill="none" stroke-linecap="round"/>'
 
-// A star singer facing right: a long robe under a cape, and a gold crown.
-// The first of them carries the star on its pole.
-const singer = (robe: string, cape: string, hasStar: boolean): string =>
+// What each king wears on his head: a gold crown, a turban with a jewel, or
+// a tall hat with a star on it.
+const HEADWEAR = {
+  crown: '<path class="crown" d="M-4 -37v-6l2.5 3l2.5 -4l2.5 4l2.5 -3v6z" fill="#e8b33a" stroke="#b9831e" stroke-width="0.6"/>',
+  turban:
+    '<path class="turban" d="M-5 -36q0 -8 6 -8q6 0 6 8q-6 2 -12 0z" fill="#f4efe0" stroke="#c9bfa4" stroke-width="0.6"/>' +
+    '<circle cx="1" cy="-40" r="1.6" fill="#d23f4a"/><path d="M1 -44l1 -3" stroke="#3f9a5f" stroke-width="1.2"/>',
+  hat:
+    '<path class="hat" d="M-4 -36l5 -15l5 15z" fill="#5b3a8e"/><path d="M-5 -37h12" stroke="#e8b33a" stroke-width="1.6"/>' +
+    '<circle cx="1" cy="-45" r="1.4" fill="#ffd75e"/>',
+} as const
+
+// A small lantern on a short stick, its flame flickering.
+const handLantern =
+  '<g class="lantern"><path d="M6 -18l6 -4" stroke="#6b4a2a" stroke-width="1.6" stroke-linecap="round"/>' +
+  '<circle cx="13" cy="-14" r="9" fill="url(#warm)" class="flick"/>' +
+  '<path d="M12 -22v3" stroke="#1c2030" stroke-width="1"/><rect x="9.5" y="-19" width="6" height="8" rx="1.2" fill="#ffe08a" stroke="#1c2030" stroke-width="1"/>' +
+  '<ellipse cx="12.5" cy="-15" rx="1" ry="1.8" fill="#ff8c1a" class="flick"/></g>'
+
+// A star singer facing right: a long robe under a cape, and his headwear.
+// One carries the star on its pole, another a lantern.
+const singer = (robe: string, cape: string, head: keyof typeof HEADWEAR, hasStar: boolean, hasLantern = false): string =>
   '<path d="M-3 0v-7m6 7v-7" stroke="#22283a" stroke-width="3" stroke-linecap="round"/>' +
   `<path d="M-8 -5q1 -22 8 -24q7 2 8 24z" fill="${robe}"/>` +
   `<path d="M-8 -5q-1 -18 6 -24l-1 24z" fill="${cape}"/>` +
   '<circle cx="1" cy="-33" r="5" fill="#f2d3b6"/>' +
-  '<path d="M-4 -37v-6l2.5 3l2.5 -4l2.5 4l2.5 -3v6z" fill="#e8b33a" stroke="#b9831e" stroke-width="0.6"/>' +
+  HEADWEAR[head] +
+  (hasLantern ? handLantern : '') +
   (hasStar
     ? '<path d="M4 -20l8 -46" stroke="#6b4a2a" stroke-width="2" stroke-linecap="round"/><path d="M3 -20h5" stroke="#f2d3b6" stroke-width="3" stroke-linecap="round"/>' +
       '<circle cx="13" cy="-70" r="14" fill="url(#warm)" class="pulse"/>' +
@@ -276,16 +296,62 @@ const singer = (robe: string, cape: string, hasStar: boolean): string =>
 const note = (x: number, y: number, double: boolean): string =>
   `<g transform="translate(${x} ${y})" fill="#fff4c2"><ellipse cx="0" cy="0" rx="3.4" ry="2.6" transform="rotate(-20)"/><path d="M3 -1v-14${double ? 'h9v12' : 'q4 3 5 8'}" stroke="#fff4c2" stroke-width="1.4" fill="none"/>${double ? '<ellipse cx="9" cy="-2" rx="3.4" ry="2.6" transform="rotate(-20 9 -2)"/>' : ''}</g>`
 
-// The three star singers, at rest standing singing between the pond and the cabin.
+// The three star singers, three different kings, at rest standing singing
+// between the pond and the cabin. Their notes rise and drift while they sing.
 const SINGERS =
   '<g transform="translate(1120 834)"><g class="carol">' +
   '<g transform="scale(1.3)">' +
-  `<g transform="translate(0 0)">${singer('#eef3fb', '#3f78c8', false)}</g>` +
-  `<g transform="translate(26 0)">${singer('#f4efe0', '#2f8a55', false)}</g>` +
-  `<g transform="translate(52 0)">${singer('#eef3fb', '#b3202c', true)}</g>` +
+  `<g transform="translate(0 0)">${singer('#eef3fb', '#3f78c8', 'hat', false)}</g>` +
+  `<g transform="translate(26 0)">${singer('#f4efe0', '#2f8a55', 'turban', false, true)}</g>` +
+  `<g transform="translate(52 0)">${singer('#eef3fb', '#b3202c', 'crown', true)}</g>` +
   '</g>' +
-  `<g class="song">${note(24, -70, false)}${note(54, -76, true)}</g>` +
-  '</g></g>'
+  '<g class="song">' +
+  [[10, -64, false], [30, -70, true], [48, -66, false], [66, -74, true]]
+    .map(([x, y, double], i) => `<g class="rise" style="animation-delay:${-i * 1.5}s">${note(x as number, y as number, double as boolean)}</g>`)
+    .join('') +
+  '</g></g></g>'
+
+// The singers' footprints in the snow along the lane they walked, each pair
+// showing as they pass it and fading after. Drawn on top of the snow.
+const FOOTPRINTS = Array.from({ length: 32 }, (_, i) => {
+  // From where they set out to where they stop, 20 units apart.
+  const p = -600 + i * 20
+  // They pass this spot this many seconds into their 140 s round.
+  const at = n1(0.4 * 140 * ((p + 600) / 600))
+
+  return `<g class="fp" style="animation-delay:${at}s" fill="#7f8db8"><ellipse cx="${1120 + p}" cy="845" rx="3" ry="1.3"/><ellipse cx="${1130 + p}" cy="849" rx="3" ry="1.3"/></g>`
+}).join('')
+
+// The blessing chalked over the cabin door after the singers' visit: C+M+B,
+// drawn as strokes so it needs no font.
+const BLESSING =
+  '<path class="chalk" d="M1361 754.5Q1355 753 1355 758.5Q1355 764 1361 762.5M1364 758.5H1370M1367 755.5V761.5M1373 763V754L1376.5 759L1380 754V763' +
+  'M1383 758.5H1389M1386 755.5V761.5M1392 763V754H1395.5Q1398 754 1398 756.25Q1398 758.5 1395.5 758.5H1392M1395.5 758.5Q1398.5 758.5 1398.5 760.75Q1398.5 763 1395.5 763H1392" ' +
+  'stroke="#f5f2e8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
+
+// A skater gliding over the ice, facing right: leaning forward, one leg
+// pushed back, arms out, a long scarf, and a faint line cut in the ice behind.
+const skater = (): string =>
+  '<path d="M-60 2Q-30 -1 -2 1" stroke="#ffffff" stroke-width="1" fill="none" opacity="0.6"/>' +
+  '<path d="M-3 0l3 -14M-2 -12l-12 -3" stroke="#22283a" stroke-width="3" stroke-linecap="round"/>' +
+  '<path d="M-6 1h9M-17 -14l-3 4" stroke="#c9d3e6" stroke-width="1.4" stroke-linecap="round"/>' +
+  '<path d="M-5 -12q2 -16 10 -18q6 3 3 18z" fill="#5aa9e6"/>' +
+  '<path d="M2 -26l12 -2M-1 -25l-11 4" stroke="#5aa9e6" stroke-width="2.6" stroke-linecap="round"/>' +
+  '<circle cx="8" cy="-33" r="4.6" fill="#f2d3b6"/><path d="M3 -35q5 -8 10 0z" fill="#d23f4a"/>' +
+  '<path d="M3 -28q-8 1 -14 4" stroke="#d23f4a" stroke-width="2.2" fill="none" stroke-linecap="round"/>'
+
+// A shooting star: a bright head and a tail that fades behind it, pointing
+// along +x before it is turned.
+const meteor = (x: number, y: number, angle: number, name: string): string =>
+  `<g transform="translate(${x} ${y}) rotate(${angle})"><g class="${name}">` +
+  '<polygon points="0,-1.4 -140,0 0,1.4" fill="url(#met)"/><circle r="6" fill="#fffbe8" opacity="0.3"/><circle r="2.2" fill="#fffbe8"/></g></g>'
+
+// The northern lights: two soft wavy ribbons low over the mountains.
+const AURORA =
+  '<g class="aur">' +
+  '<path d="M-20 330C200 260 420 350 700 300S1200 240 1620 310L1620 360C1200 300 900 380 700 350S200 320 -20 385Z" fill="url(#aur)"/>' +
+  '<path d="M-20 300C300 250 520 320 820 270S1300 230 1620 280L1620 310C1300 270 1000 330 800 305S300 290 -20 330Z" fill="url(#aur2)"/>' +
+  '</g>'
 
 // A small lantern on a post, its flame flickering, with light on the snow.
 const lantern = (x: number, base: number, delay: number): string =>
@@ -551,6 +617,102 @@ const CABIN_SNOW = [
   '<ellipse cx="1329" cy="842" rx="30" ry="8" fill="url(#pool)"/><ellipse cx="1421" cy="842" rx="30" ry="8" fill="url(#pool)"/><ellipse cx="1375" cy="846" rx="26" ry="10" fill="url(#pool)"/>',
 ].join('')
 
+// The cat's body, head and ears, drawn twice: a pale rim, then the dark cat.
+const CAT_BODY = '<ellipse cx="0" cy="-7" rx="7" ry="8"/><circle cx="3" cy="-17" r="5"/><path d="M-0.5 -20l1 -6l3 4zM4.5 -21l3 -5l1 6z"/>'
+
+// The igloo at the far left, its feet at 836: a dome of ice blocks with a
+// snow cap, an entrance tunnel with a warm glow inside, and a cat sitting on
+// top that flicks its tail now and then.
+const IGLOO = [
+  '<clipPath id="igl"><circle cx="60" cy="836" r="44"/></clipPath>',
+  '<ellipse cx="96" cy="840" rx="34" ry="7" fill="url(#pool)"/>',
+  '<circle cx="60" cy="836" r="44" fill="#eef3fb"/>',
+  // The side away from the moon in shade, and the joints of the ice blocks.
+  '<g clip-path="url(#igl)"><path d="M16 836A44 44 0 0 1 52 793Q34 812 40 836z" fill="#c9d4ea"/>' +
+    '<path d="M16 823H104M16 810H104M16 798H104" stroke="#b7c3dc" stroke-width="1.4"/>' +
+    '<path d="M36 836v-13M60 836v-13M84 836v-13M26 823v-13M48 823v-13M72 823v-13M94 823v-13M38 810v-12M60 810v-12M82 810v-12M50 798v-10M70 798v-10" stroke="#b7c3dc" stroke-width="1.2"/></g>',
+  '<ellipse cx="60" cy="794" rx="17" ry="5" fill="#ffffff"/>',
+  // The entrance tunnel, facing us at the front right, lit from inside.
+  '<path d="M80 836v-15a14 14 0 0 1 28 0v15z" fill="#e6edf8"/><path d="M80 828h28" stroke="#b7c3dc" stroke-width="1.2"/>',
+  '<circle cx="94" cy="828" r="16" fill="url(#warm)" class="flick"/>',
+  '<path d="M87 836v-10a7 7 0 0 1 14 0v10z" fill="#5a3a24"/><path d="M89 836v-9a5 5 0 0 1 10 0v9z" fill="#ffb347" opacity="0.55" class="flick"/>',
+  '<path d="M78 836q16 -6 32 0" stroke="#ffffff" stroke-width="3" fill="none"/>',
+  // The cat, a dark silhouette facing right, with yellow eyes and a pale
+  // moonlit rim, so it shows against the dark pines.
+  '<g transform="translate(60 792)">' +
+    '<path class="tl" d="M-5 -2q-11 1 -11 -9q0 -6 4 -8" stroke="#c9d4ea" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+    `<g fill="#c9d4ea" stroke="#c9d4ea" stroke-width="2.4" stroke-linejoin="round">${CAT_BODY}</g>` +
+    '<path class="tl" d="M-5 -2q-11 1 -11 -9q0 -6 4 -8" stroke="#1b1b24" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+    `<g fill="#1b1b24">${CAT_BODY}</g>` +
+    '<circle cx="4.8" cy="-17.5" r="0.9" fill="#ffd75e"/><circle cx="7.4" cy="-17.5" r="0.9" fill="#ffd75e"/></g>',
+].join('')
+
+// How snowed in the cabin is, 0 to 1: nothing below half a context window,
+// walls covered at 90 %. From MOUND_AT on it is one white mound.
+export const MOUND_AT = 96
+export const snowedIn = (full: number): number => Math.max(0, Math.min(1, (full - 50) / 40))
+
+// Someone digging a way to the cabin door now and then: the shovel swings
+// and throws snow aside. At rest they stand by the door with the shovel.
+const SHOVELLER =
+  '<g transform="translate(1338 836)"><g class="dig">' +
+  '<path d="M-3 0l1 -12m6 12l-1 -12" stroke="#22283a" stroke-width="3" stroke-linecap="round"/>' +
+  '<path d="M-6 -10q1 -16 6 -18q6 2 7 18z" fill="#3f78c8"/>' +
+  '<circle cx="1" cy="-32" r="4.6" fill="#f2d3b6"/><path d="M-4 -33q5 -9 10 0z" fill="#d23f4a"/><circle cx="-3" cy="-36" r="1.8" fill="#f4f6fb"/>' +
+  '<g class="shv"><path d="M4 -20l14 14" stroke="#8a5a36" stroke-width="2" stroke-linecap="round"/><path d="M16 -8l6 6l4 -4l-6 -6z" fill="#9aa6bd"/></g>' +
+  '<circle class="toss" cx="20" cy="-8" r="3.2" fill="#f4f7ff"/>' +
+  '</g></g>'
+
+// Snow piling up against the cabin as the context window fills: a bank
+// higher on the left where the wind drives it, windows that glow faintly
+// through it once covered, a thicker cap on the roof, a step dug out at the
+// door, and in the end a white mound with only the chimney showing.
+const cabinDrift = (full: number): string => {
+  const s = snowedIn(full)
+
+  if (s <= 0) {
+    return ''
+  }
+  // The roof cap grows thicker with the snow.
+  const cap = `<polygon points="${pts([[1284, 742], [1375, 646 - 18 * s], [1466, 742], [1462, 748], [1375, 660], [1288, 748]])}" fill="#f4f7ff"/>`
+  // Warm light through the snow over a covered window.
+  const glow = (x: number) => `<ellipse cx="${x}" cy="777" rx="20" ry="16" fill="url(#warm)"/>`
+
+  if (full >= MOUND_AT) {
+    return (
+      '<path d="M1246 836C1246 716 1296 628 1375 622C1454 628 1504 716 1504 836z" fill="#eef3fb"/>' +
+      '<path d="M1246 836C1246 716 1296 628 1375 622C1320 650 1290 730 1300 836z" fill="#c9d4ea"/>' +
+      glow(1329) + glow(1421) +
+      // The chimney still peeks out, with snow on its cap.
+      '<rect x="1410" y="626" width="22" height="30" fill="url(#brick)"/><rect x="1406" y="620" width="30" height="9" rx="4" fill="#eef3fb"/>' +
+      '<path d="M1356 836V814Q1375 806 1394 814V836z" fill="#c3cee6"/>' +
+      SHOVELLER
+    )
+  }
+
+  // The bank's top at the left and right walls, and at any x between them.
+  // Same pace as the terminal house: its wall is 88 high, and the drift
+  // there is 6.5 * s half rows of four, less 0.35 per cell to the right.
+  const wallAt = (cell: number) => 830 - 88 * Math.max(0, Math.min(1, (s * 6.5 - cell * 0.35) / 4))
+  const left = wallAt(1)
+  const right = wallAt(7)
+  const topAt = (x: number) => left + ((right - left) * (x - 1290)) / 170
+  const door = topAt(1375)
+  const covered = [1329, 1421].filter(x => topAt(x) < 777)
+  // The bank's top edge, a little wavy.
+  const bank = `M1250 836Q1262 ${n1(left + 10)} 1290 ${n1(left)}Q1332 ${n1(topAt(1332) - 7)} 1375 ${n1(door)}Q1418 ${n1(topAt(1418) - 7)} 1460 ${n1(right)}`
+
+  return (
+    cap +
+    `<path d="${bank}Q1490 ${n1(right + 8)} 1500 836z" fill="#eef3fb"/>` +
+    `<path d="${bank}" stroke="#ffffff" stroke-width="3" fill="none"/>` +
+    covered.map(glow).join('') +
+    // The step dug out in front of the door: never more than one.
+    (door < 826 ? `<path d="M1356 ${n1(door)}Q1375 ${n1(door + Math.min(16, 830 - door))} 1394 ${n1(door)}z" fill="#c3cee6"/>` : '') +
+    SHOVELLER
+  )
+}
+
 // Where the full moon stands: high over the pond, so its light falls on the ice.
 const MOON_X = 1030
 const MOON_Y = 170
@@ -604,19 +766,57 @@ const STYLE = [
   // and go. At rest they stand singing at the door.
   '@keyframes carol{0%{transform:translateX(-600px);opacity:0}3%{opacity:1}40%{transform:translateX(0);opacity:1}68%{transform:translateX(0);opacity:1}72%,100%{transform:translateX(0);opacity:0}}',
   '.carol{animation:carol 140s linear infinite}',
-  '@keyframes song{0%,40%{opacity:0;transform:translateY(0)}44%{opacity:1}68%{opacity:1;transform:translateY(-8px)}70%,100%{opacity:0}}',
+  '@keyframes song{0%,40%{opacity:0}44%,68%{opacity:1}70%,100%{opacity:0}}',
   '.song{animation:song 140s linear infinite}',
+  // Each note rises and drifts right with the wind, then fades.
+  '@keyframes rise{0%{transform:translate(0,6px);opacity:0}15%{opacity:1}100%{transform:translate(14px,-30px);opacity:0}}',
+  '.rise{animation:rise 6s ease-out infinite}',
+  // Their blessing is chalked on the door as they leave, and fades late in the round.
+  '@keyframes chalk{0%,69%{opacity:0}72%,88%{opacity:0.95}98%,100%{opacity:0}}',
+  '.chalk{animation:chalk 140s linear infinite}',
+  // Footprints show as the singers pass and fade after; none at rest.
+  '.fp{opacity:0;animation:fp 140s linear infinite}',
+  '@keyframes fp{0%{opacity:0}0.4%{opacity:0.75}18%{opacity:0.3}32%,100%{opacity:0}}',
+  // The skater glides over the ice now and then and fades out before the
+  // far shore; at rest stands on the ice.
+  '@keyframes skate{0%{transform:translateX(-170px);opacity:0}3%{opacity:1}33%{transform:translateX(95px);opacity:1}37%,100%{transform:translateX(110px);opacity:0}}',
+  '.skate{animation:skate 95s ease-in-out -20s infinite}',
+  // A shooting star every couple of minutes, gone in a second; none at rest.
+  '@keyframes shoot{0%{transform:translateX(0);opacity:0}0.2%{opacity:1}1%{transform:translateX(360px);opacity:0}100%{transform:translateX(360px);opacity:0}}',
+  '.m1,.m2{opacity:0}',
+  '.m1{animation:shoot 130s ease-in 40s infinite}',
+  '.m2{animation:shoot 170s ease-in 105s infinite}',
+  // The northern lights glow now and then for a while; faint at rest.
+  '@keyframes aur{0%,52%{opacity:0;transform:translateX(0)}64%{opacity:0.75}82%{opacity:0.55;transform:translateX(-40px)}94%,100%{opacity:0;transform:translateX(-60px)}}',
+  '.aur{opacity:0.25;animation:aur 240s ease-in-out -120s infinite}',
   // Lantern flames flicker.
   '@keyframes flick{0%,100%{opacity:1}20%{opacity:0.75}35%{opacity:0.95}60%{opacity:0.7}80%{opacity:0.9}}',
   '.flick{animation:flick 2.3s steps(6) infinite}',
   // Snow gathers on roofs and branches, then slides off.
   '@keyframes settle{0%{opacity:0;transform:scale(0.4,0.2)}75%{opacity:1;transform:scale(1,1)}92%{opacity:1}100%{opacity:0}}',
   '.settle{animation:settle 48s ease-in infinite;transform-box:fill-box;transform-origin:50% 100%}',
+  // The cat on the igloo flicks its tail now and then.
+  '@keyframes tl{0%,88%,100%{transform:rotate(0)}91%{transform:rotate(-28deg)}94%{transform:rotate(14deg)}97%{transform:rotate(-10deg)}}',
+  '.tl{animation:tl 9s ease-in-out infinite;transform-box:fill-box;transform-origin:100% 100%}',
+  // Now and then someone digs at the snowed-in cabin door: the shovel
+  // swings and a lump of snow flies aside.
+  '@keyframes dig{0%{opacity:0}2%,30%{opacity:1}33%,100%{opacity:0}}',
+  '.dig{animation:dig 48s linear infinite}',
+  '@keyframes shv{0%,100%{transform:rotate(0)}50%{transform:rotate(-40deg)}}',
+  '.shv{animation:shv 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:0 0}',
+  '@keyframes toss{0%,45%{transform:translate(0,0);opacity:0}50%{opacity:1}100%{transform:translate(-34px,-30px);opacity:0}}',
+  '.toss{opacity:0;animation:toss 1.6s ease-out infinite}',
   '@media (prefers-reduced-motion: reduce){*{animation:none!important}.pf{stroke-dasharray:none}}',
 ].join('')
 
 const DEFS = [
-  '<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#060a1c"/><stop offset="0.5" stop-color="#131b3f"/><stop offset="1" stop-color="#2a3570"/></linearGradient>',
+  // The night sky: the terminal band's navy, darker overhead, lighter at the horizon.
+  '<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141a30"/><stop offset="0.45" stop-color="#262f4a"/><stop offset="1" stop-color="#3a4568"/></linearGradient>',
+  // The shooting star's tail, bright at its head.
+  '<linearGradient id="met" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#fffbe8"/><stop offset="1" stop-color="#fffbe8" stop-opacity="0"/></linearGradient>',
+  // The northern lights: brightest at their lower edge, fading upwards.
+  '<linearGradient id="aur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fd1a0" stop-opacity="0"/><stop offset="0.75" stop-color="#4fd1a0" stop-opacity="0.45"/><stop offset="1" stop-color="#7ef0c0" stop-opacity="0"/></linearGradient>',
+  '<linearGradient id="aur2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a6fd6" stop-opacity="0"/><stop offset="0.8" stop-color="#5fc9b0" stop-opacity="0.3"/><stop offset="1" stop-color="#5fc9b0" stop-opacity="0"/></linearGradient>',
   '<radialGradient id="halo"><stop offset="0" stop-color="#fff6d8" stop-opacity="0.45"/><stop offset="0.35" stop-color="#dfe6ff" stop-opacity="0.14"/><stop offset="1" stop-color="#dfe6ff" stop-opacity="0"/></radialGradient>',
   '<radialGradient id="corona"><stop offset="0.5" stop-color="#fffbe8" stop-opacity="0.55"/><stop offset="1" stop-color="#fffbe8" stop-opacity="0"/></radialGradient>',
   '<radialGradient id="moon" cx="0.42" cy="0.38" r="0.7"><stop offset="0" stop-color="#fffdf2"/><stop offset="0.7" stop-color="#f4efd8"/><stop offset="1" stop-color="#e2dbbd"/></radialGradient>',
@@ -649,6 +849,9 @@ const DEFS = [
   // A six-armed snowflake.
   '<path id="fk" d="M-4 0H4M-2 -3.5L2 3.5M-2 3.5L2 -3.5" stroke="#ffffff" stroke-width="0.9" stroke-linecap="round"/>',
 ].join('')
+
+// The cabin with its blessing and smoke; the snow piling on it goes right after.
+const CABIN_PIECE = CABIN + BLESSING + smoke(1421, 652, 360, 7, -2)
 
 // Everything that does not change with the context fill, drawn once: the
 // scene behind, and the pieces in front, each with the height its feet stand at.
@@ -690,6 +893,9 @@ const SCENE = (() => {
   const behind = [
     '<rect width="1600" height="900" fill="url(#sky)"/>',
     `<g fill="#ffffff">${stars}</g>`,
+    AURORA,
+    meteor(260, 80, 16, 'm1'),
+    meteor(1500, 40, 165, 'm2'),
     `<circle cx="${MOON_X}" cy="${MOON_Y}" r="520" fill="url(#halo)"/>`,
     `<circle cx="${MOON_X}" cy="${MOON_Y}" r="110" fill="url(#corona)"/>`,
     `<circle cx="${MOON_X}" cy="${MOON_Y}" r="60" fill="url(#moon)"/>`,
@@ -732,12 +938,14 @@ const SCENE = (() => {
 
   const inFront: (readonly [number, string])[] = [
     [748, `<g transform="translate(950 744) scale(1.6)"><g class="walk">${childWithSled()}</g></g>`],
+    [748, `<g transform="translate(1090 716) scale(1.3)"><g class="skate">${skater()}</g></g>`],
     [748, `<g transform="translate(1050 744)"><g class="dash"><g transform="scale(-1.5 1.5)">${dog()}</g></g></g>`],
     [830, bareTree(1545, 880)],
     [800, TREE],
     [708, lamp(530, 706, 92) + '<g transform="translate(560 708) scale(1.1)">' + couple() + '</g>'],
     [830, SNOWMAN],
-    [830, CABIN + smoke(1421, 652, 360, 7, -2)],
+    [836, IGLOO],
+    [830, CABIN_PIECE],
     // Street lamps along the lane the star singers walk, off the pond's edge.
     [832, lamp(780, 832, 84) + lamp(1238, 832, 84)],
     [834, SINGERS],
@@ -761,12 +969,14 @@ export const nightScene = (full: number): string => {
     `<style>${STYLE}</style>`,
     SCENE.behind,
     // What stands in front rises with the snow, so deep snow never buries it.
-    ...SCENE.inFront.map(([feet, piece]) => (top < feet ? `<g transform="translate(0 ${n1(top - feet)})">${piece}</g>` : piece)),
+    ...SCENE.inFront
+      .flatMap(entry => (entry[1] === CABIN_PIECE ? [entry, [830, cabinDrift(full)] as const] : [entry]))
+      .map(([feet, piece]) => (top < feet ? `<g transform="translate(0 ${n1(top - feet)})">${piece}</g>` : piece)),
     // Snow on the ground, over the feet of everything, then snow in the air.
     `<path d="${ground}" fill="url(#drift)"/>`,
     `<path d="M0 ${n1(top + 26)} Q800 ${n1(top + 4)} 1600 ${n1(top + 26)}" stroke="#a9b6d6" stroke-width="3" fill="none" opacity="0.5"/>`,
     `<ellipse cx="${MOON_X}" cy="${n1(top + 34)}" rx="460" ry="42" fill="url(#moonlit)"/>`,
-    `<g transform="translate(0 ${n1(top - 830)})">${CABIN_SNOW}</g>`,
+    `<g transform="translate(0 ${n1(top - 830)})">${CABIN_SNOW}${FOOTPRINTS}</g>`,
     flakeLayer('s1', 64, 0.9, 0.45, 40, 11, false),
     flakeLayer('s2', 34, 1.9, 0.65, 80, 23, false),
     flakeLayer('s3', 14, 4, 0.85, 140, 53, true),
