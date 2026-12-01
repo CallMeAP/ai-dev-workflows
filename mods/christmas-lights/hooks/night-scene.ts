@@ -251,21 +251,60 @@ const childWithSled = (): string =>
   '<rect x="4" y="-23" width="12" height="3" rx="1.5" fill="#d23f4a"/>' +
   '<circle cx="10" cy="-28" r="4.6" fill="#f2d3b6"/><path d="M5 -29q5 -9 10 0z" fill="#d23f4a"/><circle cx="6" cy="-32" r="2" fill="#f4f6fb"/>'
 
-// A child sitting on a sled, riding down to the right.
-const sledRider = (): string =>
-  '<path d="M-16 0h28q6 0 7 -5" stroke="#c9d3e6" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
-  '<path d="M-14 -5h24v4h-24z" fill="#9a5b32"/>' +
-  '<path d="M-6 -6q0 -12 6 -14q7 2 6 14z" fill="#3f78c8"/>' +
-  '<path d="M4 -8l8 2" stroke="#22283a" stroke-width="3" stroke-linecap="round"/>' +
-  '<path d="M2 -16l8 4" stroke="#3f78c8" stroke-width="3" stroke-linecap="round"/>' +
-  '<rect x="-6" y="-19" width="12" height="3" rx="1.5" fill="#e8b33a"/>' +
-  '<circle cx="0" cy="-24" r="4.4" fill="#f2d3b6"/><path d="M-5 -25q5 -9 10 0z" fill="#d23f4a"/><circle cx="-5" cy="-28" r="2" fill="#f4f6fb"/>'
-
 // A small dog, facing right, tail up.
 const dog = (): string =>
   '<path d="M-10 -8q10 -4 18 0l3 -4l4 1l1 4l-4 3q-2 3 -4 4h-16z" fill="#5b3a26"/>' +
   '<path d="M-8 -4v4m4 -4v4m8 -4v4m4 -4v4" stroke="#3e2718" stroke-width="2" stroke-linecap="round"/>' +
   '<path d="M-10 -7q-5 -3 -4 -8" stroke="#5b3a26" stroke-width="2" fill="none" stroke-linecap="round"/>'
+
+// A star singer facing right: a long robe under a cape, and a gold crown.
+// The first of them carries the star on its pole.
+const singer = (robe: string, cape: string, hasStar: boolean): string =>
+  '<path d="M-3 0v-7m6 7v-7" stroke="#22283a" stroke-width="3" stroke-linecap="round"/>' +
+  `<path d="M-8 -5q1 -22 8 -24q7 2 8 24z" fill="${robe}"/>` +
+  `<path d="M-8 -5q-1 -18 6 -24l-1 24z" fill="${cape}"/>` +
+  '<circle cx="1" cy="-33" r="5" fill="#f2d3b6"/>' +
+  '<path d="M-4 -37v-6l2.5 3l2.5 -4l2.5 4l2.5 -3v6z" fill="#e8b33a" stroke="#b9831e" stroke-width="0.6"/>' +
+  (hasStar
+    ? '<path d="M4 -20l8 -46" stroke="#6b4a2a" stroke-width="2" stroke-linecap="round"/><path d="M3 -20h5" stroke="#f2d3b6" stroke-width="3" stroke-linecap="round"/>' +
+      '<circle cx="13" cy="-70" r="14" fill="url(#warm)" class="pulse"/>' +
+      '<polygon points="13,-80 15.5,-73 23,-73 17,-68.5 19,-61 13,-65.5 7,-61 9,-68.5 3,-73 10.5,-73" fill="#ffd75e" stroke="#e8a92c" stroke-width="0.8"/>' +
+      '<path d="M7 -66q-4 8 -10 12M19 -66q4 8 10 12" stroke="#ffd75e" stroke-width="0.8" fill="none" opacity="0.7"/>'
+    : '')
+
+// A music note, rising from the singers.
+const note = (x: number, y: number, double: boolean): string =>
+  `<g transform="translate(${x} ${y})" fill="#fff4c2"><ellipse cx="0" cy="0" rx="3.4" ry="2.6" transform="rotate(-20)"/><path d="M3 -1v-14${double ? 'h9v12' : 'q4 3 5 8'}" stroke="#fff4c2" stroke-width="1.4" fill="none"/>${double ? '<ellipse cx="9" cy="-2" rx="3.4" ry="2.6" transform="rotate(-20 9 -2)"/>' : ''}</g>`
+
+// The three star singers, at rest standing singing between the pond and the cabin.
+const SINGERS =
+  '<g transform="translate(1120 834)"><g class="carol">' +
+  '<g transform="scale(1.3)">' +
+  `<g transform="translate(0 0)">${singer('#eef3fb', '#3f78c8', false)}</g>` +
+  `<g transform="translate(26 0)">${singer('#f4efe0', '#2f8a55', false)}</g>` +
+  `<g transform="translate(52 0)">${singer('#eef3fb', '#b3202c', true)}</g>` +
+  '</g>' +
+  `<g class="song">${note(24, -70, false)}${note(54, -76, true)}</g>` +
+  '</g></g>'
+
+// A small lantern on a post, its flame flickering, with light on the snow.
+const lantern = (x: number, base: number, delay: number): string =>
+  `<ellipse cx="${x}" cy="${base + 2}" rx="16" ry="4" fill="url(#pool)"/>` +
+  `<circle cx="${x}" cy="${base - 22}" r="15" fill="url(#warm)" class="flick" style="animation-delay:${delay}s"/>` +
+  `<rect x="${x - 1.2}" y="${base - 16}" width="2.4" height="16" fill="#1c2030"/>` +
+  `<rect x="${x - 4.5}" y="${base - 27}" width="9" height="11" rx="1.5" fill="#ffe08a" stroke="#1c2030" stroke-width="1.4"/>` +
+  `<ellipse cx="${x}" cy="${base - 21}" rx="1.8" ry="3" fill="#ff8c1a" class="flick" style="animation-delay:${delay}s"/>` +
+  `<path d="M${x - 6} ${base - 27}l6 -4l6 4z" fill="#1c2030"/><path d="M${x - 6} ${base - 28}q6 -6 12 0" fill="#eef3fb"/>`
+
+// A candle on a window sill: wax, a flickering flame and its glow.
+const candle = (x: number, y: number, delay: number): string =>
+  `<circle cx="${x}" cy="${y - 13}" r="9" fill="url(#warm)" class="flick" style="animation-delay:${delay}s"/>` +
+  `<rect x="${x - 2}" y="${y - 9}" width="4" height="9" rx="1" fill="#f4efe0"/>` +
+  `<ellipse cx="${x}" cy="${y - 12}" rx="1.6" ry="2.8" fill="#ffb347" class="flick" style="animation-delay:${delay}s"/>`
+
+// A lump of snow that gathers on a roof or a branch, then slides off.
+const settle = (x: number, y: number, w: number, delay: number): string =>
+  `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(w)}" ry="${n1(w * 0.4)}" fill="#f4f7ff" class="settle" style="animation-delay:${delay}s"/>`
 
 // Two people under a lamp, holding hands.
 const couple = (): string =>
@@ -372,16 +411,27 @@ const GARLANDS: readonly (readonly [Point, Point, number])[] = [
   [[152, 742], [358, 726], 26],
 ]
 
-// A small present with a ribbon and a bow.
-const present = (x: number, w: number, h: number, box: string, ribbon: string): string =>
-  `<rect x="${x}" y="${836 - h}" width="${w}" height="${h}" rx="2" fill="${box}"/>` +
-  `<rect x="${x}" y="${836 - h}" width="${n1(w / 2)}" height="${h}" fill="#000000" opacity="0.15"/>` +
-  `<rect x="${n1(x + w / 2 - 3)}" y="${836 - h}" width="6" height="${h}" fill="${ribbon}"/>` +
-  `<path d="M${n1(x + w / 2)} ${836 - h}c-10 -10 -14 0 0 0c10 -10 14 0 0 0" stroke="${ribbon}" stroke-width="3" fill="none"/>`
+// Silver bead strings, hung between the gold garlands.
+const BEADS: readonly (readonly [Point, Point, number])[] = [
+  [[232, 532], [282, 524], 10],
+  [[208, 590], [304, 576], 16],
+  [[186, 650], [326, 634], 22],
+  [[164, 712], [348, 696], 24],
+]
 
-// The decorated tree: layered branches with snow on the tips, a gold garland
-// with glowing lights, shiny baubles, a glowing star, presents. Raised a
-// little so the trunk and presents stand above the snow.
+// A red and white candy cane hooked on a branch.
+const cane = (x: number, y: number, flip: boolean): string =>
+  `<g transform="translate(${x} ${y}) scale(${flip ? -1 : 1} 1)"><path d="M0 0v-14q0 -6 5 -6q5 0 5 5" stroke="#f4f6fb" stroke-width="3.4" fill="none" stroke-linecap="round"/>` +
+  '<path d="M0 0v-14q0 -6 5 -6q5 0 5 5" stroke="#d23f4a" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-dasharray="3 3"/></g>'
+
+// A small gold star ornament.
+const goldStar = (x: number, y: number): string =>
+  `<polygon transform="translate(${x} ${y})" points="0,-6 1.8,-1.8 6,-1.8 2.6,1 3.8,5.6 0,3 -3.8,5.6 -2.6,1 -6,-1.8 -1.8,-1.8" fill="#ffd75e" class="t2"/>`
+
+// The decorated tree: layered branches with snow on the tips, gold garlands
+// with glowing lights, silver bead strings, shiny baubles, candy canes, gold
+// stars and a glowing star on top. Raised a little so the trunk stands above
+// the snow.
 const TREE = [
   '<g transform="translate(0 -40)">',
   '<rect x="243" y="790" width="24" height="46" fill="#5a3a22"/><rect x="243" y="790" width="9" height="46" fill="#432a18"/>',
@@ -391,8 +441,12 @@ const TREE = [
   tier(515, 626, 80),
   tier(470, 566, 52),
   `<path d="${GARLANDS.map(([a, b, sag]) => `M${a[0]} ${a[1]}Q${(a[0] + b[0]) / 2} ${(a[1] + b[1]) / 2 + sag * 2} ${b[0]} ${b[1]}`).join('')}" stroke="#e8b33a" stroke-width="2.4" fill="none"/>`,
+  `<path d="${BEADS.map(([a, b, sag]) => `M${a[0]} ${a[1]}Q${(a[0] + b[0]) / 2} ${(a[1] + b[1]) / 2 + sag * 2} ${b[0]} ${b[1]}`).join('')}" stroke="#dfe8f6" stroke-width="3.2" stroke-dasharray="0.1 6" stroke-linecap="round" fill="none"/>`,
+  cane(178, 676, false) + cane(338, 728, true) + cane(240, 760, false) + cane(292, 578, true),
+  goldStar(196, 618) + goldStar(322, 676) + goldStar(232, 712) + goldStar(276, 548) + goldStar(152, 742),
   // Baubles, each with a cap and a shine.
-  [[230, 600, '#d23f4a'], [300, 640, '#5aa9e6'], [200, 700, '#e8b33a'], [318, 590, '#b07ad6'], [262, 708, '#d23f4a'], [160, 770, '#5aa9e6'], [345, 760, '#e8b33a'], [250, 520, '#5aa9e6'], [214, 650, '#b07ad6']]
+  [[230, 600, '#d23f4a'], [300, 640, '#5aa9e6'], [200, 700, '#e8b33a'], [318, 590, '#b07ad6'], [262, 708, '#d23f4a'], [160, 770, '#5aa9e6'], [345, 760, '#e8b33a'], [250, 520, '#5aa9e6'], [214, 650, '#b07ad6'],
+    [268, 560, '#e8b33a'], [184, 728, '#d23f4a'], [312, 700, '#5aa9e6'], [282, 650, '#d23f4a'], [226, 770, '#b07ad6'], [372, 776, '#d23f4a'], [134, 782, '#e8b33a']]
     .map(([x, y, c]) => `<rect x="${Number(x) - 2.5}" y="${Number(y) - 12}" width="5" height="4" fill="#e8b33a"/><circle cx="${x}" cy="${y}" r="8.5" fill="${c}"/><circle cx="${Number(x) - 3}" cy="${Number(y) - 3}" r="2.6" fill="#ffffff" opacity="0.75"/>`)
     .join(''),
   // The lights glow softly around each bulb.
@@ -403,16 +457,15 @@ const TREE = [
   '<path d="M255 412V498M212 455H298M226 426L284 484M284 426L226 484" stroke="#fff1b8" stroke-width="1.4" opacity="0.5" class="pulse"/>',
   '<polygon points="255,430 262,449 282,449 266,461 272,480 255,468 238,480 244,461 228,449 248,449" fill="#ffd75e" stroke="#e8a92c" stroke-width="1.5"/>',
   '<polygon points="255,440 259,451 270,451 261,458 264,469 255,462 246,469 249,458 240,451 251,451" fill="#fff4c2"/>',
-  present(148, 44, 36, '#c8323c', '#ffd166'),
-  present(196, 26, 22, '#2f8a55', '#eef3fb'),
-  present(318, 38, 30, '#3f78c8', '#eef3fb'),
+  // Snow gathering on some branch tips.
+  [[105, 800, 9], [405, 800, 9], [125, 743, 8], [385, 743, 8], [149, 683, 8], [361, 683, 8], [175, 621, 7], [335, 621, 7]].map(([x, y, w], i) => settle(x as number, y as number, w as number, -i * 6)).join(''),
   '</g>',
 ].join('')
 
 // The snowman: three shaded snowballs, a top hat with a red band, coal eyes
 // and smile, a carrot nose, a striped scarf, stick arms and coal buttons.
 const SNOWMAN = [
-  '<g transform="translate(470 836) scale(0.55) translate(-470 -836)">',
+  '<g transform="translate(470 836) scale(0.4) translate(-470 -836)">',
   '<circle cx="470" cy="800" r="36" fill="url(#ball)"/><circle cx="470" cy="746" r="26" fill="url(#ball)"/><circle cx="470" cy="706" r="19" fill="url(#ball)"/>',
   '<path d="M446 744l-30 -18m10 6l-4 -10m-6 4l-10 -2M494 744l28 -20m-8 6l6 -9m4 3l10 -4" stroke="#5a3d2a" stroke-width="3" stroke-linecap="round" fill="none"/>',
   '<ellipse cx="470" cy="688" rx="22" ry="5" fill="#1b1b24"/><rect x="457" y="656" width="26" height="32" rx="2" fill="#1b1b24"/><rect x="457" y="678" width="26" height="6" fill="#c8323c"/><circle cx="479" cy="681" r="3" fill="#2f8a55"/>',
@@ -469,9 +522,12 @@ const CABIN = (() => {
     '<path d="M1278 748L1375 658L1472 748l2 -8q-8 -6 -12 -14L1375 646L1288 726q-6 10 -12 14z" fill="#eef3fb"/>',
     '<path d="M1375 650L1290 728" stroke="#aebbdb" stroke-width="3" fill="none"/>',
     `<path d="${icicles}" fill="#dfe8f6"/>`,
+    [[1300, 718, 9], [1330, 690, 8], [1352, 668, 7], [1398, 668, 7], [1424, 694, 8], [1452, 720, 9]].map(([x, y, w], i) => settle(x as number, y as number, w as number, -i * 7)).join(''),
     lights([[1300, 738], [1320, 720], [1340, 702], [1360, 684], [1390, 684], [1410, 702], [1430, 720], [1450, 738]]),
     cabinWindow(1314, 762),
     cabinWindow(1406, 762),
+    candle(1329, 793, 0),
+    candle(1421, 793, -1.1),
     // The door with a wreath and a red bow.
     '<rect x="1358" y="770" width="34" height="60" rx="3" fill="#3b2414"/><path d="M1366 774v52M1375 774v52M1384 774v52" stroke="#2a190e" stroke-width="1.5"/><circle cx="1386" cy="804" r="2" fill="#e8b33a"/>',
     '<circle cx="1375" cy="788" r="9" stroke="#2f8a55" stroke-width="5" fill="none"/><path d="M1371 797l4 -4l4 4" fill="#d23f4a"/><circle cx="1369" cy="784" r="1.4" fill="#d23f4a"/><circle cx="1381" cy="786" r="1.4" fill="#d23f4a"/>',
@@ -488,42 +544,43 @@ const CABIN = (() => {
 // Drawn over the snow, so it rises with the snow line.
 const CABIN_SNOW = [
   '<path d="M1364 826Q1360 852 1346 876H1398Q1392 852 1386 826z" fill="url(#trod)"/>',
+  lantern(1350, 848, 0),
+  lantern(1400, 848, -0.7),
+  lantern(1336, 878, -1.3),
+  lantern(1412, 878, -0.4),
   '<ellipse cx="1329" cy="842" rx="30" ry="8" fill="url(#pool)"/><ellipse cx="1421" cy="842" rx="30" ry="8" fill="url(#pool)"/><ellipse cx="1375" cy="846" rx="26" ry="10" fill="url(#pool)"/>',
 ].join('')
 
-// Where the moon stands. Low enough to stay in view on wide windows.
-const MOON_X = 1150
-const MOON_Y = 285
+// Where the full moon stands: high over the pond, so its light falls on the ice.
+const MOON_X = 1030
+const MOON_Y = 170
 
 // The far hills, the village ground and their heights.
 const FAR_HILL = hill(505, [[18, 160, 0.4], [10, 70, 2]])
 const MID_HILL = hill(575, [[22, 210, 2.2], [8, 90, 0.7]])
 const VILLAGE = hill(650, [[10, 260, 1.1], [5, 110, 2.5]])
 
-// The sled ride: from the top of the mid hill, how far right and down its
-// face toward the viewer, and how much the rider leans on the way.
-const SLED_FROM = 430
-const SLOPE: Point = [80, 48]
-const TILT = Math.round((Math.atan2(SLOPE[1], SLOPE[0]) * 180) / Math.PI)
-
 const STYLE = [
   '@keyframes tw{0%,100%{opacity:1}50%{opacity:0.3}}',
   '.t1{animation:tw 6s ease-in-out infinite}',
   '.t2{animation:tw 8s ease-in-out 1.5s infinite}',
   '.t3{animation:tw 10s ease-in-out 3s infinite}',
-  // Snow falls a screen down and one wind step right; nearer layers fall faster.
+  // Snow falls a screen down and one wind step right: far flakes small and
+  // slow, near ones big and fast.
   '@keyframes f1{to{transform:translate(40px,900px)}}',
-  '@keyframes f2{to{transform:translate(70px,900px)}}',
-  '@keyframes f3{to{transform:translate(100px,900px)}}',
-  '@keyframes f4{to{transform:translate(140px,900px)}}',
-  '.s1{animation:f1 140s linear infinite}',
-  '.s2{animation:f2 95s linear infinite}',
-  '.s3{animation:f3 65s linear infinite}',
-  '.s4{animation:f4 42s linear infinite}',
-  '@keyframes gust{0%,100%{transform:translateX(-10px)}50%{transform:translateX(10px)}}',
-  '.gs2{animation:gust 13s ease-in-out infinite}',
-  '.gs3{animation:gust 9s ease-in-out -3s infinite}',
-  '.gs4{animation:gust 7s ease-in-out -5s infinite}',
+  '@keyframes f2{to{transform:translate(80px,900px)}}',
+  '@keyframes f3{to{transform:translate(140px,900px)}}',
+  '.s1{animation:f1 150s linear infinite}',
+  '.s2{animation:f2 80s linear infinite}',
+  '.s3{animation:f3 38s linear infinite}',
+  // Now and then a gust pushes the snow sideways, the near flakes furthest,
+  // and it settles back.
+  '@keyframes g1{0%,64%,100%{transform:translateX(0)}74%{transform:translateX(18px)}86%{transform:translateX(6px)}}',
+  '@keyframes g2{0%,64%,100%{transform:translateX(0)}74%{transform:translateX(45px)}86%{transform:translateX(14px)}}',
+  '@keyframes g3{0%,64%,100%{transform:translateX(0)}73%{transform:translateX(95px)}86%{transform:translateX(28px)}}',
+  '.gs1{animation:g1 27s ease-in-out infinite}',
+  '.gs2{animation:g2 27s ease-in-out -0.4s infinite}',
+  '.gs3{animation:g3 27s ease-in-out -0.8s infinite}',
   // Smoke sways from its chimney while puffs climb the trail.
   '@keyframes sway{0%,100%{transform:skewX(-5deg)}50%{transform:skewX(6deg)}}',
   '.sw{animation:sway 14s ease-in-out infinite;transform-box:fill-box;transform-origin:0 100%}',
@@ -536,23 +593,44 @@ const STYLE = [
   // Santa crosses the sky in the first part of a long loop and is gone the rest.
   '@keyframes fly{0%{transform:translate(-1500px,90px);opacity:1}40%{transform:translate(700px,-30px);opacity:1}40.1%,100%{transform:translate(700px,-30px);opacity:0}}',
   '.santa{animation:fly 150s linear infinite}',
-  // The child and the dog walk across the ice and back.
+  // The child walks across the ice and back.
   '@keyframes walk{0%,100%{transform:translateX(0) scaleX(1)}46%{transform:translateX(90px) scaleX(1)}50%{transform:translateX(90px) scaleX(-1)}96%{transform:translateX(0) scaleX(-1)}}',
   '.walk{animation:walk 80s ease-in-out infinite;transform-box:fill-box;transform-origin:center}',
-  // A child rests on top of the hill, tips over, sleds down leaning with the
-  // slope, fades out low on the hill, then is back on top again.
-  `@keyframes ride{0%,20%{transform:translate(0,0) rotate(0deg);opacity:1}24%{transform:translate(0,0) rotate(${TILT}deg);opacity:1}46%{transform:translate(${SLOPE[0]}px,${SLOPE[1]}px) rotate(${TILT}deg);opacity:1}52%{transform:translate(${SLOPE[0]}px,${SLOPE[1]}px) rotate(${TILT}deg);opacity:0}54%{transform:translate(0,0) rotate(0deg);opacity:0}60%,100%{transform:translate(0,0) rotate(0deg);opacity:1}}`,
-  '.ride{animation:ride 30s ease-in infinite}',
+  // The dog dashes right to left over the ice and off at the left bank, then
+  // is gone a while. At rest it stands on the ice near the child.
+  '@keyframes dash{0%{transform:translateX(150px);opacity:0}2%{opacity:1}20%{transform:translateX(-190px);opacity:1}23%,100%{transform:translateX(-230px);opacity:0}}',
+  '.dash{animation:dash 36s ease-in-out infinite}',
+  // The star singers walk from the village to the cabin, sing beside it,
+  // and go. At rest they stand singing at the door.
+  '@keyframes carol{0%{transform:translateX(-600px);opacity:0}3%{opacity:1}40%{transform:translateX(0);opacity:1}68%{transform:translateX(0);opacity:1}72%,100%{transform:translateX(0);opacity:0}}',
+  '.carol{animation:carol 140s linear infinite}',
+  '@keyframes song{0%,40%{opacity:0;transform:translateY(0)}44%{opacity:1}68%{opacity:1;transform:translateY(-8px)}70%,100%{opacity:0}}',
+  '.song{animation:song 140s linear infinite}',
+  // Lantern flames flicker.
+  '@keyframes flick{0%,100%{opacity:1}20%{opacity:0.75}35%{opacity:0.95}60%{opacity:0.7}80%{opacity:0.9}}',
+  '.flick{animation:flick 2.3s steps(6) infinite}',
+  // Snow gathers on roofs and branches, then slides off.
+  '@keyframes settle{0%{opacity:0;transform:scale(0.4,0.2)}75%{opacity:1;transform:scale(1,1)}92%{opacity:1}100%{opacity:0}}',
+  '.settle{animation:settle 48s ease-in infinite;transform-box:fill-box;transform-origin:50% 100%}',
   '@media (prefers-reduced-motion: reduce){*{animation:none!important}.pf{stroke-dasharray:none}}',
 ].join('')
 
 const DEFS = [
   '<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#060a1c"/><stop offset="0.5" stop-color="#131b3f"/><stop offset="1" stop-color="#2a3570"/></linearGradient>',
-  '<radialGradient id="halo"><stop offset="0" stop-color="#fff6d8" stop-opacity="0.42"/><stop offset="0.4" stop-color="#dfe6ff" stop-opacity="0.12"/><stop offset="1" stop-color="#dfe6ff" stop-opacity="0"/></radialGradient>',
+  '<radialGradient id="halo"><stop offset="0" stop-color="#fff6d8" stop-opacity="0.45"/><stop offset="0.35" stop-color="#dfe6ff" stop-opacity="0.14"/><stop offset="1" stop-color="#dfe6ff" stop-opacity="0"/></radialGradient>',
+  '<radialGradient id="corona"><stop offset="0.5" stop-color="#fffbe8" stop-opacity="0.55"/><stop offset="1" stop-color="#fffbe8" stop-opacity="0"/></radialGradient>',
+  '<radialGradient id="moon" cx="0.42" cy="0.38" r="0.7"><stop offset="0" stop-color="#fffdf2"/><stop offset="0.7" stop-color="#f4efd8"/><stop offset="1" stop-color="#e2dbbd"/></radialGradient>',
+  // Moonlight lying on the snow under the moon.
+  '<radialGradient id="moonlit"><stop offset="0" stop-color="#f4f7ff" stop-opacity="0.45"/><stop offset="1" stop-color="#f4f7ff" stop-opacity="0"/></radialGradient>',
   '<radialGradient id="warm"><stop offset="0" stop-color="#ffcf66" stop-opacity="0.55"/><stop offset="1" stop-color="#ffcf66" stop-opacity="0"/></radialGradient>',
   '<radialGradient id="pool"><stop offset="0" stop-color="#ffd98a" stop-opacity="0.6"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>',
   '<linearGradient id="mist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b4a85" stop-opacity="0"/><stop offset="1" stop-color="#5a6aa3" stop-opacity="0.55"/></linearGradient>',
-  '<linearGradient id="ice" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f5089"/><stop offset="1" stop-color="#8b9fd0"/></linearGradient>',
+  // Pale glassy ice, a little darker under the bridge, with frost round its edge.
+  '<linearGradient id="ice" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fb4d6"/><stop offset="0.45" stop-color="#bcdcec"/><stop offset="1" stop-color="#d4ebf5"/></linearGradient>',
+  '<radialGradient id="frost"><stop offset="0.86" stop-color="#ffffff" stop-opacity="0"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.75"/></radialGradient>',
+  // The moon mirrored in the ice, and the bright band of its light.
+  '<radialGradient id="moonice"><stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/><stop offset="0.45" stop-color="#f6fbff" stop-opacity="0.6"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>',
+  '<linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="0.55"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>',
   '<linearGradient id="lit" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0b1030" stop-opacity="0.35"/><stop offset="1" stop-color="#cfd8f0" stop-opacity="0.18"/></linearGradient>',
   '<linearGradient id="smk" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#cfd6e2" stop-opacity="0.75"/><stop offset="1" stop-color="#cfd6e2" stop-opacity="0"/></linearGradient>',
   '<linearGradient id="trl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff6d8" stop-opacity="0"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0.45"/></linearGradient>',
@@ -596,16 +674,29 @@ const SCENE = (() => {
   // Moon on the ice: short bright strokes that grow fainter towards us.
   let glint = ''
 
-  for (let i = 0; i < 7; i += 1) glint += `<rect x="${MOON_X - 30 + i * 2 - (i % 2) * 8}" y="${700 + i * 7}" width="${60 - i * 5}" height="2.4" rx="1.2" fill="#f4efd8" opacity="${n1(0.7 - i * 0.08)}"/>`
+  for (let i = 0; i < 7; i += 1) glint += `<rect x="${MOON_X - 30 + i * 2 - (i % 2) * 8}" y="${700 + i * 7}" width="${60 - i * 5}" height="2.4" rx="1.2" fill="#ffffff" opacity="${n1(0.85 - i * 0.08)}"/>`
+
+  // Fine white cracks, each with a faint shadow line so it shows on the pale ice.
+  const cracks = 'M842 716l22 -6l14 8l26 -4M864 710l6 -12M1116 742l18 -10l20 4l16 -9M1134 732l-4 -11M1196 708l14 9l22 -2M930 762l20 -5l12 7M1210 715l6 12'
+  const crackLines =
+    `<path d="${cracks}" transform="translate(0.8 0.8)" stroke="#6f93b4" stroke-width="0.9" fill="none" opacity="0.5"/>` +
+    `<path d="${cracks}" stroke="#ffffff" stroke-width="1" fill="none" opacity="0.9"/>`
+  // Skate tracks: thin pale curves, a pair of loops and a long sweep.
+  const track = 'M880 738q70 -22 140 -4q60 16 120 -6M884 742q70 -22 138 -4q60 16 118 -6M1060 760q-40 -18 -10 -26q34 -6 26 18q-8 14 -16 8'
+  const tracks =
+    `<path d="${track}" transform="translate(0.6 0.8)" stroke="#7d9dbd" stroke-width="0.8" fill="none" opacity="0.45"/>` +
+    `<path d="${track}" stroke="#ffffff" stroke-width="0.9" fill="none" opacity="0.8"/>`
 
   const behind = [
     '<rect width="1600" height="900" fill="url(#sky)"/>',
     `<g fill="#ffffff">${stars}</g>`,
-    `<circle cx="${MOON_X}" cy="${MOON_Y}" r="420" fill="url(#halo)"/>`,
-    `<circle cx="${MOON_X}" cy="${MOON_Y}" r="44" fill="#f4efd8"/>`,
-    `<g transform="translate(0 ${MOON_Y - 140})"><circle cx="1136" cy="130" r="8" fill="#e3dcc0"/><circle cx="1162" cy="156" r="6" fill="#e3dcc0"/><circle cx="1166" cy="124" r="4" fill="#e3dcc0"/></g>`,
-    // Santa rests in front of the moon when nothing moves.
-    `<g transform="translate(1080 ${MOON_Y + 10}) scale(0.85)"><g class="santa">${santa()}</g></g>`,
+    `<circle cx="${MOON_X}" cy="${MOON_Y}" r="520" fill="url(#halo)"/>`,
+    `<circle cx="${MOON_X}" cy="${MOON_Y}" r="110" fill="url(#corona)"/>`,
+    `<circle cx="${MOON_X}" cy="${MOON_Y}" r="60" fill="url(#moon)"/>`,
+    // Its seas and a few craters.
+    `<g transform="translate(${MOON_X} ${MOON_Y})" fill="#d9d2b4" opacity="0.7"><path d="M-30 -18q12 -14 28 -6q6 10 -6 16q-16 4 -22 -10z"/><path d="M8 10q14 -6 24 4q2 12 -12 14q-12 -2 -12 -18z"/><circle cx="-14" cy="26" r="7"/><circle cx="24" cy="-24" r="5"/><circle cx="-36" cy="12" r="3.5"/></g>`,
+    // Santa rests left of the moon when nothing moves; in flight he crosses it.
+    `<g transform="translate(700 230) scale(0.85)"><g class="santa">${santa()}</g></g>`,
     mountains(3, 500, 340, 70, '#26315f', '#34427a', '#7987b6', '#c9d4ee'),
     '<rect y="380" width="1600" height="140" fill="url(#mist)"/>',
     mountains(5, 540, 385, 65, '#1d2752', '#29356a', '#6977a6', '#b3c1e2'),
@@ -617,15 +708,18 @@ const SCENE = (() => {
     smoke(far[3][0] + 6, FAR_HILL.y(far[3][0]) - 18, 100, 2.5, -9),
     smoke(far[4][0] + 10, FAR_HILL.y(far[4][0]) - 28, 160, 3.5, -6),
     `<path d="${MID_HILL.path}" fill="#8796c4"/>`,
-    pines(47, MID_HILL.y, 28, 0.9, [[SLED_FROM - 30, 1300]]),
-    `<g transform="translate(${SLED_FROM} ${n1(MID_HILL.y(SLED_FROM) + 2)})"><g class="ride"><g transform="scale(1.1)">${sledRider()}</g></g></g>`,
+    pines(47, MID_HILL.y, 28, 0.9, [[400, 1300]]),
     `<path d="${VILLAGE.path}" fill="#8f9cc6"/>`,
     // The frozen pond, narrower than the bridge so it reaches both banks, the
     // bridge, and its mirror image on the ice.
-    '<ellipse cx="1030" cy="706" rx="216" ry="62" fill="#c3cde4"/>',
+    '<ellipse cx="1030" cy="706" rx="218" ry="64" fill="#eef3fb"/>',
     '<ellipse cx="1030" cy="706" rx="210" ry="58" fill="url(#ice)"/>',
-    `<g clip-path="url(#pond)"><g opacity="0.14" transform="translate(0 1392) scale(1 -1)">${BRIDGE}</g>${glint.replace(/<rect/g, '<rect class="shine"')}` +
-      '<path d="M800 730q60 -10 120 4M960 748q80 8 150 -6M1180 724q40 6 90 -2" stroke="#c9d6ef" stroke-width="1.2" fill="none" opacity="0.45"/></g>',
+    `<g clip-path="url(#pond)"><ellipse cx="${MOON_X}" cy="730" rx="120" ry="34" fill="url(#moonlit)"/><g opacity="0.14" transform="translate(0 1392) scale(1 -1)">${BRIDGE}</g>` +
+      `<rect x="${MOON_X - 70}" y="690" width="140" height="80" fill="url(#sheen)"/><ellipse cx="${MOON_X}" cy="714" rx="44" ry="13" fill="url(#moonice)"/>` +
+      `${glint.replace(/<rect/g, '<rect class="shine"')}${crackLines}${tracks}` +
+      '<ellipse cx="1030" cy="706" rx="210" ry="58" fill="url(#frost)"/></g>',
+    // Snow drifted onto the ice at the shore.
+    '<g fill="#f4f8fd"><ellipse cx="846" cy="731" rx="24" ry="5"/><ellipse cx="900" cy="752" rx="20" ry="4"/><ellipse cx="1170" cy="750" rx="24" ry="4.5"/><ellipse cx="1222" cy="729" rx="16" ry="5"/></g>',
     BRIDGE,
     ...chalets.map(c => c.drawing),
     // The bridge lamps stand on the parapet.
@@ -638,12 +732,15 @@ const SCENE = (() => {
 
   const inFront: (readonly [number, string])[] = [
     [748, `<g transform="translate(950 744) scale(1.6)"><g class="walk">${childWithSled()}</g></g>`],
-    [748, '<g transform="translate(1018 742) scale(1.6)"><g class="walk" style="animation-delay:-0.6s">' + dog() + '</g></g>'],
+    [748, `<g transform="translate(1050 744)"><g class="dash"><g transform="scale(-1.5 1.5)">${dog()}</g></g></g>`],
     [830, bareTree(1545, 880)],
     [800, TREE],
     [708, lamp(530, 706, 92) + '<g transform="translate(560 708) scale(1.1)">' + couple() + '</g>'],
     [830, SNOWMAN],
     [830, CABIN + smoke(1421, 652, 360, 7, -2)],
+    // Street lamps along the lane the star singers walk, off the pond's edge.
+    [832, lamp(780, 832, 84) + lamp(1238, 832, 84)],
+    [834, SINGERS],
   ]
 
   return { behind, inFront }
@@ -668,11 +765,11 @@ export const nightScene = (full: number): string => {
     // Snow on the ground, over the feet of everything, then snow in the air.
     `<path d="${ground}" fill="url(#drift)"/>`,
     `<path d="M0 ${n1(top + 26)} Q800 ${n1(top + 4)} 1600 ${n1(top + 26)}" stroke="#a9b6d6" stroke-width="3" fill="none" opacity="0.5"/>`,
+    `<ellipse cx="${MOON_X}" cy="${n1(top + 34)}" rx="460" ry="42" fill="url(#moonlit)"/>`,
     `<g transform="translate(0 ${n1(top - 830)})">${CABIN_SNOW}</g>`,
-    flakeLayer('s1', 46, 0.9, 0.45, 40, 11, false),
-    flakeLayer('s2', 32, 1.6, 0.6, 70, 23, false),
-    flakeLayer('s3', 24, 2.6, 0.75, 100, 37, true),
-    flakeLayer('s4', 10, 4.2, 0.85, 140, 53, true),
+    flakeLayer('s1', 64, 0.9, 0.45, 40, 11, false),
+    flakeLayer('s2', 34, 1.9, 0.65, 80, 23, false),
+    flakeLayer('s3', 14, 4, 0.85, 140, 53, true),
     '</svg>',
   ].join('')
 }

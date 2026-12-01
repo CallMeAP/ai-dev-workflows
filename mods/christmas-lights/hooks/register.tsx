@@ -6,15 +6,15 @@ import { nightScene } from './night-scene'
 
 // How far the lights have chased along the wire. A write redraws the band.
 const phase = atom({ plugin: 'christmas-lights', key: 'phase' } as const, 0)
-// The scene's own clock. Santa, the snowball and the sled move by it; the
-// rest of the scene takes a step every STEP_TICKS ticks.
+// The scene's own clock. Santa, the snowball, the singers and the dog move by
+// it; the rest of the scene takes a step every STEP_TICKS ticks.
 const tick = atom({ plugin: 'christmas-lights', key: 'tick' } as const, 0)
 // Off until /christmas turns it on, for this session only.
 const isOn = atom({ plugin: 'christmas-lights', key: 'isOn' } as const, false)
 // How full the context window is, 0 to 100, read after each turn.
 const percent = atom({ plugin: 'christmas-lights', key: 'percent' } as const, 0)
 
-// Santa glides a cell every 0.75 s. Snow, smoke, fire and baubles take a step
+// Santa glides a cell every 0.75 s. Smoke, fire and baubles take a step
 // every 3 s.
 const TICK_MS = 750
 const STEP_TICKS = 4
@@ -38,10 +38,17 @@ const FIRE = ['#ff8c1a', '#ff5a1f', '#ffb347'] as const
 // The far mountains: foothills, slopes, and the snow on the peaks.
 const RIDGE = ['#4d5a74', '#7d8ba5', '#d3dceb'] as const
 const STONE = '#8d96a6'
-const POND = '#1c2c44'
-const ICE_LINE = '#46607f'
-const MOON = '#dce8f5'
-// Warm lamp light on the ice.
+// The frozen pond: pale blue ice, brighter where the moon shines on it,
+// white cracks, and warm light round the lamps.
+const POND = '#93c1d8'
+const SHINE = '#c6e5f3'
+const CRACK = '#f6fcff'
+const LAMP_ICE = '#d9c99a'
+// Short cracks in the ice, one cell each.
+const CRACKS = ['╱', '╲', '∙', '╌'] as const
+// The soft light round the moon.
+const HALO = '#262f4a'
+// Warm lamp light on the snow.
 const GLOW = '#4a4030'
 // Window light lying on the snow, and the path trodden from the door.
 const LIT_SNOW = '#f3dfa6'
@@ -49,7 +56,9 @@ const PATH = '#aab4c0'
 const FRAME = '#4a2c14'
 const WOOD = '#9a6a3a'
 const TRUNK = '#5a3a1f'
-// The big snowman: hat, carrot nose, scarf and stick arms.
+// The big red bauble on the decorated tree.
+const BAUBLE = '#ff4d5e'
+// The snowman: hat, carrot nose, scarf and stick arms.
 const HAT = '#1b1b22'
 const CARROT = '#ff8c1a'
 const SCARF = '#d7263d'
@@ -57,6 +66,8 @@ const STICK = '#8b5a2b'
 const NOSE = '#ff3b3b'
 const SACK = '#9a5b2e'
 const REIN = '#8b5a2b'
+// The neighbour's house down the lane.
+const NEIGHBOUR_ROOF = '#3d5a80'
 
 const DAY_MS = 86_400_000
 
@@ -66,20 +77,19 @@ const SNOWBALL = '●'
 const SPLASH = '✶'
 const SPLAT = '∴'
 const SPARKLE = '✨'
+const FULL_MOON = '🌕'
 // The children at the snowball fight: standing, throwing, ducking, knocked over.
 const STAND = '🧍'
 const THROWING = '🤾'
 const DUCK = '🙇'
 const TUMBLE = '🤸'
-// The child on the sledding hill: riding, and walking back up with the sled.
-const SLEDDER = '🧒'
-const SLED = '🛷'
+// The child pulling a sled across the pond, and the dog that runs over the ice.
 const WALKER = '🚶'
-// Snow thrown up behind the sled, and the puff when the sledder tumbles.
-const SPRAY = ['∴', '⁖', '˙'] as const
-const PUFF = '⁂'
-// The dog that runs beside the child crossing the pond.
+const SLED = '🛷'
 const DOG = '🐕'
+// The star singers: three kings, a star on a pole, and their song.
+const KING = '🤴'
+const NOTES = ['♪', '♫'] as const
 // The stone arch bridge over the pond.
 const BRIDGE = Array.from('▗▟▀▀▀▙▖')
 // Santa stays on the roof this many ticks (24 s): long enough for two gifts.
@@ -87,33 +97,34 @@ const STOP_TICKS = 32
 // What he calls out when he lands, and for how many ticks.
 const HO = 'Ho ho ho!'
 const HO_TICKS = 10
+// Gifts he sends down the chimney each round.
+const GIFTS = 2
 // The decorated tree outside the hut: as wide as its lower tier.
 const DECO_CELLS = 5
 // Cells from one child's left edge to the other's.
 const KIDS_APART = 12
 // The hut: a roof two cells wider than its seven-cell walls.
 const HUT_CELLS = 9
-// With the eaves row the hut, the decorated tree and the snowman grow.
+// With the eaves row the hut and the decorated tree grow; the snowman stays small.
 const BIG_HUT_CELLS = 13
 const BIG_DECO_CELLS = 7
-const BIG_SNOWMAN_CELLS = 6
-// The small fence by the big hut.
-const FENCE = '┼─┼'
-// The sledding hill, drawn in the tree row.
-const HILL = ['◢', '█', '█', '█', '█', '█', '█', '◣'] as const
-// Cells the hill and the sled's run-out need, from the hill's left edge.
-const HILL_RUN = 18
+const BIG_SNOWMAN_CELLS = 3
+// The neighbour's house: a roof over five cells of wall.
+const NEIGHBOUR_CELLS = 7
 // Chimney smoke, by how many steps ago the puff left the chimney: it thins as it rises.
 const SMOKE_GLYPHS = ['°', '°', '∘', '˚', '⁘', '·'] as const
 
 // One cell of a row: its glyph and how it is drawn. A wide glyph is followed
 // by a cell whose glyph is '', so a row keeps one entry per terminal cell.
-type Cell = { ch: string; color?: string; bg?: string; dim?: boolean; bold?: boolean }
+// `catches` marks a cell of the tree that falling snow settles on.
+type Cell = { ch: string; color?: string; bg?: string; dim?: boolean; bold?: boolean; catches?: boolean }
 
 const BLANK: Cell = { ch: ' ' }
 // The snowy bank round the pond, and the gold tinsel on the big tree.
 const BANK: Cell = { ch: '█', color: SNOW }
 const TINSEL: Cell = { ch: '~', color: GOLD, bg: PINE, bold: true }
+// Bare branches of the big tree, where snow can settle.
+const BRANCH: Cell = { ch: ' ', bg: PINE, catches: true }
 
 // Santa, his sleigh and the team, by their first cell. The deer glyphs face
 // left, so he flies right to left with the team out in front, the reins
@@ -152,6 +163,56 @@ const santaAt = (columns: number, stopX: number, at: number): { x: number | null
   }
 
   return { x: null, sinceLanding }
+}
+
+// The star singers walk a cell every PACE ticks, sing SING_TICKS at each
+// door, and stay away SINGERS_AWAY ticks between rounds.
+const PACE = 2
+const SING_TICKS = 16
+const SINGERS_AWAY = 80
+
+// The star singers at tick `at`: the lead singer's left cell (null while they
+// are away) and whether they stand singing. They sing beside the neighbour's
+// house first (or walk in at the right edge), walk to the hut and sing beside
+// it, then walk on to the right and out of the band.
+const singersAt = (columns: number, stopX: number, home: number | null, at: number): { x: number | null; isSinging: boolean } => {
+  // From columns - 2 on, only the first king still fits in the row.
+  const edge = columns - 2
+  const start = home ?? edge
+  const atHome = home === null ? 0 : SING_TICKS
+  const walkIn = (start - stopX) * PACE
+  const walkOut = (edge - stopX + 1) * PACE
+  const round = SINGERS_AWAY + atHome + walkIn + SING_TICKS + walkOut
+  let k = (at % round) - SINGERS_AWAY
+
+  if (k < 0) {
+    return { x: null, isSinging: false }
+  }
+  if (k < atHome) {
+    return { x: start, isSinging: true }
+  }
+  k -= atHome
+  if (k < walkIn) {
+    return { x: start - Math.floor(k / PACE), isSinging: false }
+  }
+  k -= walkIn
+  if (k < SING_TICKS) {
+    return { x: stopX, isSinging: true }
+  }
+  k -= SING_TICKS
+
+  const x = stopX + Math.floor(k / PACE)
+
+  return x <= edge ? { x, isSinging: false } : { x: null, isSinging: false }
+}
+
+// The dog dashes over the ice a cell a tick, right to left, then is gone a while.
+const DOG_AWAY = 40
+const dogAt = (left: number, right: number, at: number): number | null => {
+  const span = right - left
+  const k = at % (span + 1 + DOG_AWAY)
+
+  return k <= span ? right - k : null
 }
 
 type Row = 'sky' | 'roof' | 'trees'
@@ -227,67 +288,39 @@ const fightAt = (a: number, b: number, at: number): { poses: [string, string]; m
   return { poses, mark: null }
 }
 
-// One glyph of the sledder's scene: two cells wide for an emoji.
-type Piece = { col: number; row: Row; cell: Cell; isWide?: boolean }
-
-// The sledder at tick `at`: a pause on top, off down the slope with a bump,
-// out across the snow throwing up spray, every other round a tumble at the
-// bottom, then back on foot pulling the sled and up the hill again. Every
-// piece stays inside the hill and its run-out.
-const SLED_TICKS = 44
-// Where the sled runs out across the snow, one place a tick, slowing down.
-const RUN_OUT = [9, 11, 13, 14] as const
-const sledAt = (hillX: number, at: number): Piece[] => {
-  const k = at % SLED_TICKS
-  const wide = (col: number, row: Row, ch: string): Piece => ({ col: hillX + col, row, cell: { ch }, isWide: true })
-  const ride = (row: Row, x: number): Piece[] => [wide(x, row, SLEDDER), wide(x + 2, row, SLED)]
-  const walk = (row: Row, x: number): Piece[] => [wide(x, row, WALKER), wide(x + 2, row, SLED)]
-  // Snow thrown up in the cells behind the sled.
-  const spray = (row: Row, x: number, cells: number): Piece[] =>
-    SPRAY.slice(0, cells).map((ch, i) => ({ col: hillX + x - 1 - i, row, cell: { ch, color: SNOW, dim: i > 0 } }))
-
-  if (k < 6) {
-    return ride('roof', 2)
-  }
-  if (k < 8) {
-    const x = 3 + (k - 6) * 2
-
-    return [...ride('roof', x), ...spray('roof', x, 1)]
-  }
-  // The bump at the foot of the slope throws the sled up for a tick, and
-  // throws up snow just past the hill.
-  if (k === 8) {
-    return [...ride('roof', 8), ...spray('trees', 9, 1)]
-  }
-  if (k < 13) {
-    const x = RUN_OUT[k - 9] as number
-
-    return [...ride('trees', x), ...spray('trees', x, k < 11 ? 3 : 1)]
-  }
-  if (k < 17) {
-    if (Math.floor(at / SLED_TICKS) % 2 === 0) {
-      const puff: Piece[] = k < 15 ? [{ col: hillX + 14, row: 'trees', cell: { ch: PUFF, color: SNOW, bold: true } }] : []
-
-      return [wide(12, 'trees', TUMBLE), ...puff, wide(15, 'trees', SLED)]
-    }
-
-    return ride('trees', 14)
-  }
-  if (k < 35) {
-    return walk('trees', 14 - Math.floor((k - 17) / 3))
-  }
-
-  return walk('roof', Math.max(2, 8 - (k - 35)))
-}
-
-// A column's flake falls through `cycle` rows before it starts over, so about
-// one column in `cycle` shows a flake on any row. Far flakes are small and
-// dim; near ones are bright, fewer, and fall twice as fast.
+// Three layers of snow. A column's flake falls through `cycle` rows before it
+// starts over, so about one column in `cycle` shows a flake on any row. Far
+// flakes are small, dim and slow; near ones big, bright, fewer and fast.
 const FAR_FLAKES = ['·', '˙', '·'] as const
+const MID_FLAKES = ['∗', '⁎', '∗'] as const
 // No '❄': some terminals draw it as a two-cell emoji.
-const NEAR_FLAKES = ['∗', '❅', '❆'] as const
-// Near flakes are this many times sparser than far ones.
-const NEAR_SPARSE = 3
+const NEAR_FLAKES = ['❅', '❆'] as const
+// Mid flakes are three and near flakes four times sparser than far ones.
+const MID_SPARSE = 3
+const NEAR_SPARSE = 4
+
+// Now and then a gust: for GUST_TICKS near the end of some GUST_PERIODs the
+// wind blows the snow sideways harder, then calms down over GUST_EASE ticks.
+const GUST_PERIOD = 40
+const GUST_TICKS = 6
+const GUST_EASE = 12
+// The wind at tick `at`: `gust` is how far into a gust it is, 1 to
+// GUST_TICKS, or 0 when it does not blow; `push` is how far it has pushed the
+// snow sideways. The push grows a cell a tick in the gust, then drops a cell
+// every two ticks, so the snow does not jump back when the gust ends.
+const windAt = (at: number): { gust: number; push: number } => {
+  const start = GUST_PERIOD - GUST_TICKS - GUST_EASE
+  const k = (at % GUST_PERIOD) - start
+
+  if (k < 0 || hash(Math.floor(at / GUST_PERIOD) * 31 + 5) % 3 === 0) {
+    return { gust: 0, push: 0 }
+  }
+  if (k < GUST_TICKS) {
+    return { gust: k + 1, push: k + 1 }
+  }
+
+  return { gust: 0, push: GUST_TICKS - Math.floor((k - GUST_TICKS) / 2) }
+}
 
 // Light snow on an empty context window, a flurry when it is nearly full.
 const snowCycle = (full: number): number => Math.round(9 - (Math.max(0, Math.min(100, full)) / 100) * 4)
@@ -325,12 +358,22 @@ const countdown = (nowMs: number): string => {
 }
 
 // One row of falling snow: a flake where a column's own cycle has reached
-// `row`. The wind carries each flake a cell to the right for each row it falls.
-const snowRow = (columns: number, row: number, at: number, cycle: number, flakes: readonly string[], salt: number): string[] => {
+// `row`. The wind carries each flake `slant` cells right for each row it
+// falls, and a gust pushes the whole layer `shift` cells further.
+const snowRow = (
+  columns: number,
+  row: number,
+  at: number,
+  cycle: number,
+  flakes: readonly string[],
+  salt: number,
+  slant: number,
+  shift: number,
+): string[] => {
   const cells: string[] = []
 
   for (let x = 0; x < columns; x += 1) {
-    const from = (x - row + columns) % columns
+    const from = (((x - row * slant - shift) % columns) + columns) % columns
     // Its own hash, not a slice of the flake's: those bits cluster, and the
     // snow then came down in gusts with empty steps between them.
     const fallen = (at + hash(from * 131 + 17 + salt)) % cycle
@@ -466,7 +509,7 @@ export const register: Register = on => {
       startClock($)
       await readFill($)
       await showNight($)
-      $.ui.toast(`Christmas lights on \u2014 ${countdown(await $.clock.now())}`)
+      $.ui.toast(`Christmas lights on — ${countdown(await $.clock.now())}`)
 
       return { text: 'Christmas scene on for this session. /christmas again turns it off.', isTextDisplayOnly: true }
     }
@@ -511,16 +554,17 @@ export const register: Register = on => {
     return (
       <Svg
         source={nightScene(await read($, percent))}
-        alt="A moonlit snowy night in the mountains: a village of lit chalets with smoking chimneys, a log cabin with warm windows, a decorated tree with glowing lights, a snowman in a scarf, a stone bridge over a frozen pond, a child pulling a sled and another sledding downhill, Santa crossing the sky, snow falling"
+        alt="A snowy night in the mountains under a full moon: a village of lit chalets with smoking chimneys, a log cabin with warm windows and lanterns along its path, a decorated tree, a small snowman in a scarf, star singers going from house to house, a stone bridge over a frozen pond with a dog running on the ice, Santa crossing the sky, snow falling in the wind"
         isInteractive
       />
     )
   })
 
   // The scene, hung in the band above the prompt: garland, far mountains,
-  // snow, Santa on his round, the hut he delivers to, a snowman, two children
-  // at a snowball fight, a child sledding, the trees, snow on the ground, and
-  // a frozen pond with a bridge in front, as many of them as the rows allow.
+  // the moon, snow, Santa on his round, the hut he delivers to, a snowman,
+  // two children at a snowball fight, star singers, street lamps, the trees,
+  // snow on the ground, and a frozen pond with a bridge in front, as many of
+  // them as the rows allow.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.surface !== 'terminal' || !(await read($, isOn)) || e.props.hasSurvey || e.props.maxRows < 1) {
       return next(e)
@@ -530,7 +574,7 @@ export const register: Register = on => {
     const offset = await read($, phase)
     const at = await read($, tick)
     const full = await read($, percent)
-    // The scene's step, so all but Santa, the snowball and the sled keep a 3 s pace.
+    // The scene's step, so all but Santa, the snowball and the walkers keep a 3 s pace.
     const step = Math.floor(at / STEP_TICKS)
     const cycle = snowCycle(full)
     const columns = Math.min(e.props.bodyColumns, 160)
@@ -584,9 +628,22 @@ export const register: Register = on => {
       )
     }
 
+    // Before a cell is drawn over, a wide glyph it cuts in half goes, so the
+    // row keeps its width.
+    const free = (row: Cell[], col: number) => {
+      if (row[col]?.ch === '' && col > 0) {
+        row[col - 1] = { ch: ' ', bg: row[col - 1]?.bg }
+      }
+      if (row[col + 1]?.ch === '') {
+        row[col + 1] = { ch: ' ', bg: row[col + 1]?.bg }
+      }
+    }
+
     // A two-cell glyph, drawn only where both of its cells exist.
     const putWide = (row: Cell[], col: number, ch: string, look: Omit<Cell, 'ch'> = {}) => {
       if (col >= 0 && col + 1 < row.length) {
+        free(row, col)
+        free(row, col + 1)
         row[col] = { ch, ...look }
         row[col + 1] = { ch: '', ...look }
       }
@@ -595,6 +652,7 @@ export const register: Register = on => {
     // A one-cell glyph, drawn only inside the row.
     const put = (row: Cell[], col: number, cell: Cell) => {
       if (col >= 0 && col < row.length) {
+        free(row, col)
         row[col] = cell
       }
     }
@@ -617,8 +675,8 @@ export const register: Register = on => {
     const hasHut = rows >= 3
     const hasSanta = rows >= 4
     const hasGround = rows >= 5
-    // Rows past the first five go to a bigger hut, tree and snowman first
-    // (the eaves row), then to the far mountains, then to the pond.
+    // Rows past the first five go to a bigger hut and tree first (the eaves
+    // row), then to the far mountains, then to the pond.
     const extra = Math.max(0, rows - 5)
     const isBig = extra >= 1
     const hasPond = extra >= 3 && columns >= 40
@@ -626,43 +684,53 @@ export const register: Register = on => {
     const hasDeep = !hasPond && extra >= 2 && depths.some(d => d >= 4)
     const hasRidge = extra - [isBig, hasDeep, hasPond].filter(Boolean).length >= 1
 
-    // Where everything stands. The hut sits right of centre with room beside
-    // it for two gifts; the snowman just left of it; the decorated tree left
-    // of the snowman; the children further left; the sledding hill right of
-    // the gifts when the band is wide enough.
+    // Where everything stands. The hut sits a little right of centre, with
+    // the lane for the star singers on its right; the snowman just left of
+    // it; the decorated tree left of the snowman; the children further left.
     const hutCells = isBig ? BIG_HUT_CELLS : HUT_CELLS
     const decoCells = isBig ? BIG_DECO_CELLS : DECO_CELLS
     const manCells = isBig ? BIG_SNOWMAN_CELLS : 2
     // Empty cells between the tree, the snowman and the hut.
     const gap = isBig ? 1 : 2
-    const manFor = (hut: number) => hut - gap - manCells
-    const decoFor = (hut: number) => manFor(hut) - gap - decoCells
-    const kidsX = [Math.max(3, Math.floor(columns * 0.1)), 0]
-    kidsX[1] = (kidsX[0] as number) + KIDS_APART
-    // The hut's place that leaves the hill just enough room on its right.
-    const hutForHill = columns - hutCells - HILL_RUN - 6
-    const wantedHutX = Math.min(Math.floor(columns * 0.62), columns - hutCells - 5)
-    // Moved left for the hill when the band is a little narrow, if the
-    // decorated tree still fits; the children give way when they no longer fit.
-    const hutX = wantedHutX > hutForHill && decoFor(hutForHill) >= 1 ? hutForHill : wantedHutX
+    const hutX = Math.min(Math.floor(columns * 0.55), columns - hutCells - 10)
     // The chimney stands on the right of the roof.
     const chimney = hutX + (isBig ? 9 : 6)
     const chimneyCell: Cell = isBig ? { ch: '▓', color: CHIMNEY } : { ch: '▐', color: CHIMNEY }
-    const snowmanX = manFor(hutX)
-    const giftsX = [hutX + hutCells, hutX + hutCells + 2]
-    const decoX = decoFor(hutX)
+    const snowmanX = hutX - gap - manCells
+    const decoX = snowmanX - gap - decoCells
     const hasDeco = hasHut && decoX >= 1
     const starX = decoX + (isBig ? 3 : 2)
+    const kidsX = [Math.max(3, Math.floor(columns * 0.1)), 0]
+    kidsX[1] = (kidsX[0] as number) + KIDS_APART
     const hasKids = (kidsX[1] as number) + 5 < (hasDeco ? decoX : snowmanX) - 2
-    // A small fence right of the gifts, where the hill leaves room for it;
-    // the hill then starts right of the fence.
-    const fenceX = hutX + hutCells + 5
-    const hillNextToGifts = hutX + hutCells + 6
-    const hillPastFence = fenceX + FENCE.length + 2
-    const hasFence =
-      isBig && (hillPastFence + HILL_RUN <= columns || (hillNextToGifts + HILL_RUN > columns && fenceX + FENCE.length < columns))
-    const hillX = hasFence ? hillPastFence : hillNextToGifts
-    const hasHill = hasHut && hillX + HILL_RUN <= columns
+
+    // The star singers sing right of the hut's woodpile and, when there is
+    // room for the neighbour's house at the right edge, first just left of it,
+    // so they never stand in front of a door or a window.
+    const singerX = hutX + hutCells + 1
+    const neighbourX = columns - NEIGHBOUR_CELLS - 2
+    const hasNeighbour = isBig && neighbourX >= singerX + 12
+    const homeX = neighbourX - 6
+    const hasSingers = hasSanta && singerX + 6 <= columns
+    const singers = hasSingers ? singersAt(columns, singerX, hasNeighbour ? homeX : null, at) : { x: null, isSinging: false }
+
+    // Street lamps: one in the lane right of the singers' stop, one between
+    // the children and the tree, where there is room. The lane lamp stays
+    // clear of where the singers stand.
+    const lamps: number[] = []
+    const laneLamp = singerX + 8
+
+    if (laneLamp + 2 < (hasNeighbour ? homeX : columns)) {
+      lamps.push(laneLamp)
+    }
+    if (hasKids && (kidsX[1] as number) + 5 < (hasDeco ? decoX : snowmanX) - 3) {
+      lamps.push((kidsX[1] as number) + 5)
+    }
+
+    // The moon, high over the lane right of the chimney smoke.
+    const moonX = Math.max(chimney + 9, Math.floor(columns * 0.85))
+    const hasMoon = hasSanta && moonX + 2 < columns
+
     // The small tree's baubles take the next light colour each step.
     const bauble = (n: number) => BULBS[(step + n) % BULBS.length]
     // The big tree's baubles each blink on their own beat.
@@ -673,7 +741,7 @@ export const register: Register = on => {
     }
 
     // The row a figure lands in, by how high it is. With the eaves row, the
-    // high and middle rows move down one, so the sled still rides on the hill.
+    // high and middle rows move down one.
     const rowKey = (name: Row): string => {
       if (isBig) {
         return name === 'sky' ? 'roof' : name === 'roof' ? 'eaves' : 'trees'
@@ -686,19 +754,19 @@ export const register: Register = on => {
     const santa = santaAt(columns, chimney - SANTA_CELLS, at)
     const isLanded = santa.sinceLanding >= 0 && santa.sinceLanding < STOP_TICKS
     const sinceGift = (n: number) => santa.sinceLanding - HO_TICKS - n * 10
-    // Each gift: dropped into the chimney, a sparkle as it goes down, then
-    // lying by the hut until Santa comes round again.
-    const giftAt = (n: number): 'chimney' | 'sparkle' | 'door' | null => {
+    // Each gift drops into the chimney, then a sparkle as it goes down.
+    const giftAt = (n: number): 'chimney' | 'sparkle' | null => {
       const since = sinceGift(n)
 
       if (!hasSanta || santa.sinceLanding < 0 || since < 0) {
         return null
       }
 
-      return since < 3 ? 'chimney' : since < 6 ? 'sparkle' : 'door'
+      return since < 3 ? 'chimney' : since < 6 ? 'sparkle' : null
     }
+    const gifts = Array.from({ length: GIFTS }, (_, n) => n)
     // The fire puffs out a burst of smoke as each gift lands in the hearth.
-    const isBurst = hasSanta && isLanded && giftsX.some((_, n) => sinceGift(n) >= 3 && sinceGift(n) < 8)
+    const isBurst = hasSanta && isLanded && gifts.some(n => sinceGift(n) >= 3 && sinceGift(n) < 8)
     const smoke = smokeAt(step, hasRidge ? 2 : 1)
 
     const fight = hasKids ? fightAt(kidsX[0] as number, kidsX[1] as number, at) : null
@@ -709,33 +777,38 @@ export const register: Register = on => {
         put(row, mark.col, { ch: mark.ch, color: mark.color, dim: mark.dim, bold: mark.bold })
       }
     }
-    const sled = hasHill ? sledAt(hillX, at) : []
-    // The sledder and the sled first; spray and puffs only on empty cells.
-    const putSled = (row: Cell[], key: string) => {
-      for (const piece of sled) {
-        if (rowKey(piece.row) !== key) {
-          continue
-        }
-        if (piece.isWide === true) {
-          putWide(row, piece.col, piece.cell.ch)
-        } else if (row[piece.col] === BLANK) {
-          put(row, piece.col, piece.cell)
-        }
-      }
-    }
-    // Snow falling past the blank cells of a row, near flakes in front of far
-    // ones; `isThin` keeps half of it, so the tree row does not crowd the
-    // children, the trees and the hut.
+
+    // The wind: a flake drifts a cell right for each row it falls; in a gust
+    // two, and each layer is pushed further the nearer it is.
+    const { gust, push } = windAt(at)
+    const slant = gust > 0 ? 2 : 1
+
+    // Snow falling past the blank cells of a row, near flakes in front of mid
+    // and far ones; `isThin` keeps half of it, so the tree row does not crowd
+    // the children, the trees and the hut. A flake that falls on the big
+    // tree's bare branches settles there.
     const flurry = (row: Cell[], n: number, isThin = false) => {
-      const far = snowRow(columns, n, step, cycle, FAR_FLAKES, 0)
-      const near = snowRow(columns, n, Math.floor(at / 2), cycle * NEAR_SPARSE, NEAR_FLAKES, 7)
+      const far = snowRow(columns, n, step, cycle, FAR_FLAKES, 0, slant, 0)
+      const mid = snowRow(columns, n, Math.floor(at / 2), cycle * MID_SPARSE, MID_FLAKES, 3, slant, push)
+      const near = snowRow(columns, n, at, cycle * NEAR_SPARSE, NEAR_FLAKES, 7, slant, push * 2)
 
       for (let x = 0; x < columns; x += 1) {
-        if (row[x] !== BLANK || (isThin && hash(x * 7 + 5) % 2 !== 0)) {
+        const cell = row[x] as Cell
+        const isFlake = near[x] !== ' ' || mid[x] !== ' ' || far[x] !== ' '
+
+        if (cell.catches === true) {
+          if (isFlake) {
+            row[x] = { ch: near[x] !== ' ' ? '*' : '˙', color: SNOW, bg: cell.bg, bold: true }
+          }
+          continue
+        }
+        if (cell !== BLANK || (isThin && hash(x * 7 + 5) % 2 !== 0)) {
           continue
         }
         if (near[x] !== ' ') {
-          row[x] = { ch: near[x] as string, color: SNOW }
+          row[x] = { ch: near[x] as string, color: SNOW, bold: true }
+        } else if (mid[x] !== ' ') {
+          row[x] = { ch: mid[x] as string, color: SNOW }
         } else if (far[x] !== ' ') {
           row[x] = { ch: far[x] as string, color: ICE, dim: true }
         }
@@ -744,16 +817,17 @@ export const register: Register = on => {
     const blankRow = (): Cell[] => Array.from({ length: columns }, () => BLANK)
 
     // The treeline, with clearings for the children, the snowman, the hut,
-    // the delivered gifts and the hill.
-    const clearings: (readonly [number, number])[] = [
-      [(hasDeco ? decoX : snowmanX) - 2, hutX + hutCells + 4 + (hasFence ? FENCE.length + 1 : 0)],
-    ]
+    // the lamps, the singers' stops and the neighbour's house.
+    const clearings: (readonly [number, number])[] = [[(hasDeco ? decoX : snowmanX) - 2, hutX + hutCells + (hasSingers ? 7 : 1)]]
 
     if (hasKids) {
       clearings.push([(kidsX[0] as number) - 3, (kidsX[1] as number) + 4])
     }
-    if (hasHill) {
-      clearings.push([hillX - 1, hillX + HILL_RUN - 1])
+    for (const x of lamps) {
+      clearings.push([x - 2, x + 1])
+    }
+    if (hasNeighbour) {
+      clearings.push([homeX - 1, neighbourX + NEIGHBOUR_CELLS])
     }
 
     const isClearing = (col: number) => clearings.some(([from, to]) => col >= from && col <= to)
@@ -839,13 +913,23 @@ export const register: Register = on => {
       scene.push(draw('ridge', ridge))
     }
 
-    // The sky: snow, the chimney smoking, and Santa on his round.
+    // The sky: the full moon, snow, the chimney smoking, and Santa on his round.
     if (hasSanta) {
       const sky = blankRow()
 
-      // Snow lying along the hut's roof, left of the chimney; the smoke is right of it.
+      // The full moon in its soft halo.
+      if (hasMoon) {
+        put(sky, moonX - 1, { ch: ' ', bg: HALO })
+        putWide(sky, moonX, FULL_MOON, { bg: HALO })
+        put(sky, moonX + 2, { ch: ' ', bg: HALO })
+      }
+
+      // Snow lying along the hut's roof, left of the chimney; the smoke is
+      // right of it. It gathers in lumps and slides off again, a cell at a time.
       for (let i = isBig ? 2 : 1; i < chimney - hutX; i += 1) {
-        sky[hutX + i] = { ch: '▁', color: SNOW }
+        const isLump = (step + (hash(i * 11 + 4) % 24)) % 24 >= 12
+
+        sky[hutX + i] = { ch: isLump ? '▂' : '▁', color: SNOW }
       }
       sky[chimney] = chimneyCell
       smoke.filter(puff => puff.level === 0).forEach(puff => {
@@ -857,11 +941,11 @@ export const register: Register = on => {
       }
 
       // The star on top of the decorated tree; on the big tree it glows,
-      // brighter every other step.
+      // brighter every other step, and now and then sends out a sparkle.
       if (hasDeco) {
         sky[starX] = { ch: '★', color: GOLD, bold: true }
         if (isBig) {
-          const glow: Cell = { ch: '·', color: GOLD, bold: step % 2 === 0, dim: step % 2 !== 0 }
+          const glow: Cell = step % 4 === 0 ? { ch: '✦', color: GOLD, dim: true } : { ch: '·', color: GOLD, bold: step % 2 === 0, dim: step % 2 !== 0 }
 
           put(sky, starX - 1, glow)
           put(sky, starX + 1, glow)
@@ -869,18 +953,27 @@ export const register: Register = on => {
       }
 
       // A gift going down the chimney covers it; the sparkle sits beside it.
-      giftsX.forEach((_, n) => {
+      gifts.forEach(n => {
         const where = giftAt(n)
 
         if (where === 'chimney') {
           putWide(sky, chimney, GIFT)
         } else if (where === 'sparkle') {
-          sky[chimney] = chimneyCell
+          put(sky, chimney, chimneyCell)
           putWide(sky, chimney + 1, SPARKLE)
         }
       })
       putMark(sky, 'sky')
       flurry(sky, 0)
+
+      // In a gust, a few streaks of wind across the sky.
+      if (gust > 0) {
+        for (let x = 0; x < columns; x += 1) {
+          if (sky[x] === BLANK && hash(x * 13 + Math.floor(at / 2) * 7) % 17 === 0) {
+            sky[x] = { ch: '~', color: ICE, dim: true }
+          }
+        }
+      }
 
       if (santa.x !== null) {
         const x = santa.x
@@ -893,8 +986,8 @@ export const register: Register = on => {
           put(sky, x + SANTA_CELLS + 2, { ch: isEven ? '✧' : '✦', color: GOLD, dim: true })
           put(sky, x + SANTA_CELLS + 4, { ch: '⋆', color: GOLD, dim: true })
         }
-        // Drawn last but for his greeting, so he flies in front of the snow.
-        // An emoji is two UTF-16 units and two cells.
+        // Drawn last but for his greeting, so he flies in front of the snow
+        // and the moon. An emoji is two UTF-16 units and two cells.
         SANTA.forEach(([dx, cell]) => {
           if (cell.ch.length > 1) {
             putWide(sky, x + dx, cell.ch)
@@ -915,7 +1008,7 @@ export const register: Register = on => {
           }
           if (hoX >= 0) {
             Array.from(HO).forEach((ch, i) => {
-              sky[hoX + i] = { ch, color: GOLD, bold: true }
+              put(sky, hoX + i, { ch, color: GOLD, bold: true })
             })
           }
         }
@@ -945,18 +1038,39 @@ export const register: Register = on => {
       row[col + cells - 1] = { ch: '◣', color: ROOF }
     }
 
+    // The star singers' star and song, in the row above them: the star held
+    // up in front of the first singer, the notes over the others while they
+    // sing. Only on empty cells, so they never cover a roof.
+    const putSingersAbove = (row: Cell[]) => {
+      const putFree = (col: number, cell: Cell) => {
+        if (row[col] === BLANK) {
+          put(row, col, cell)
+        }
+      }
+
+      if (singers.x === null) {
+        return
+      }
+      putFree(singers.x, { ch: '★', color: GOLD, bold: true })
+      if (singers.isSinging) {
+        putFree(singers.x + 3, { ch: NOTES[at % 2] as string, color: SNOW, bold: true })
+        putFree(singers.x + 5, { ch: NOTES[(at + 1) % 2] as string, color: GOLD })
+      }
+    }
+
     // The roof row: more snow, the hut's roof, the top of the decorated tree,
-    // the snowman's head when there are six rows, snow on the near trees, the snowball
-    // high in its throw, and the top of the hill.
+    // snow on the near trees, the snowball high in its throw, and the singers'
+    // star when there is no eaves row.
     if (hasHut) {
       const roof = blankRow()
 
       if (isBig) {
-        // The upper roof, with snow lying on it.
+        // The upper roof, with snow lying on it and a lit window in the gable.
         roof[hutX + 1] = { ch: '◢', color: ROOF }
         for (let i = 2; i < hutCells - 2; i += 1) {
           roof[hutX + i] = { ch: '▀', color: SNOW, bg: ROOF }
         }
+        roof[hutX + 6] = { ch: '▪', color: WINDOW, bg: ROOF, bold: true }
         roof[hutX + hutCells - 2] = { ch: '◣', color: ROOF }
       } else {
         putEaves(roof, hutX, hutCells)
@@ -974,67 +1088,64 @@ export const register: Register = on => {
           })
       }
 
-      // The decorated tree's top tier, with one bauble.
+      // The decorated tree's top tier, with one bauble; on the big tree its
+      // edges carry snow.
       if (hasDeco) {
         putAll(roof, decoX + (isBig ? 2 : 1), [
-          { ch: '▟', color: PINE },
+          { ch: '▟', color: isBig ? SNOW : PINE },
           isBig ? twinkle(0) : { ch: '•', color: bauble(0), bg: PINE, bold: true },
-          { ch: '▙', color: PINE },
+          { ch: '▙', color: isBig ? SNOW : PINE },
         ])
       }
 
-      // The big snowman's head: a black hat over a white face, and a carrot nose.
-      if (isBig) {
-        putAll(roof, snowmanX + 2, [
-          { ch: '▀', color: HAT, bg: SNOW },
-          { ch: '▀', color: HAT, bg: SNOW },
-          { ch: '▸', color: CARROT, bold: true },
-        ])
-      } else {
+      if (!isBig) {
         putTreeSnow(roof)
+        putSingersAbove(roof)
       }
 
       putMark(roof, 'roof')
-      putSled(roof, 'roof')
       flurry(roof, 1)
 
       scene.push(draw('roof', roof))
     }
 
-    // The eaves row, from six rows on: the hut's lower roof with its lights, the
-    // tree's middle tier, the snowman's scarf and stick arms, snow on the near
-    // trees, and the snowball and the sled at their middle height.
+    // The eaves row, from six rows on: the hut's lower roof with its lights,
+    // the tree's middle tier, the snowman's head with his hat and carrot, the
+    // neighbour's roof, the singers' star, snow on the near trees, and the
+    // snowball at its middle height.
     if (isBig) {
       const eaves = blankRow()
 
       putEaves(eaves, hutX, hutCells)
 
       if (hasDeco) {
-        putAll(eaves, decoX + 1, [{ ch: '▟', color: SNOW }, TINSEL, TINSEL, twinkle(1), { ch: '▙', color: SNOW }])
+        putAll(eaves, decoX + 1, [{ ch: '▟', color: SNOW }, twinkle(1), TINSEL, BRANCH, { ch: '▙', color: SNOW }])
       }
 
-      // Now and then the snowman waves his right arm.
-      const isWaving = step % 6 === 0
-
-      putAll(eaves, snowmanX, [
-        { ch: '╲', color: STICK },
-        { ch: '▐', color: SNOW },
-        { ch: '▀', color: SCARF, bg: SNOW },
-        { ch: '▀', color: SCARF, bg: SNOW },
-        { ch: '▌', color: SNOW },
-        { ch: isWaving ? '─' : '╱', color: STICK },
+      // The snowman's head: a black hat over a white face, and a carrot nose.
+      putAll(eaves, snowmanX + 1, [
+        { ch: '▀', color: HAT, bg: SNOW },
+        { ch: '▸', color: CARROT, bold: true },
       ])
 
+      if (hasNeighbour) {
+        putAll(eaves, neighbourX, [
+          { ch: '◢', color: NEIGHBOUR_ROOF },
+          ...Array.from({ length: NEIGHBOUR_CELLS - 2 }, (): Cell => ({ ch: '▀', color: SNOW, bg: NEIGHBOUR_ROOF })),
+          { ch: '◣', color: NEIGHBOUR_ROOF },
+        ])
+      }
+
       putTreeSnow(eaves)
+      putSingersAbove(eaves)
       putMark(eaves, 'eaves')
-      putSled(eaves, 'eaves')
       flurry(eaves, 2)
 
       scene.push(draw('eaves', eaves))
     }
 
     // The treeline, with the children, the snowman, the hut's walls, the
-    // delivered gifts and the hill standing in clearings of it.
+    // lamps, the neighbour's house and the star singers in clearings of it.
     if (rows >= 2) {
       const trees = blankRow()
 
@@ -1048,28 +1159,39 @@ export const register: Register = on => {
         trees[x + 1] = { ch: right, ...look }
       })
 
+      // Street lamps, each in its own pool of warm light.
+      if (hasHut) {
+        for (const x of lamps) {
+          putAll(trees, x - 1, [
+            { ch: ' ', bg: GLOW },
+            { ch: '¡', color: WINDOW, bg: GLOW, bold: true },
+            { ch: ' ', bg: GLOW },
+          ])
+        }
+      }
+
       if (isBig) {
-        // The big snowman's lowest and widest ball.
+        // The snowman's body: a snow ball with a red scarf on top, and stick
+        // arms. Now and then he waves his right arm.
+        const isWaving = step % 6 === 0
+
         putAll(trees, snowmanX, [
-          { ch: '▐', color: SNOW },
-          { ch: ' ', bg: SNOW },
-          { ch: ' ', bg: SNOW },
-          { ch: ' ', bg: SNOW },
-          { ch: ' ', bg: SNOW },
-          { ch: '▌', color: SNOW },
+          { ch: '╲', color: STICK },
+          { ch: '▔', color: SCARF, bg: SNOW },
+          { ch: isWaving ? '─' : '╱', color: STICK },
         ])
       } else {
         putWide(trees, snowmanX, SNOWMAN)
       }
 
-      // The decorated tree's lowest tier: baubles and gold tinsel, which on
-      // the big tree winds down from the tier above.
+      // The decorated tree's lowest tier: a red bauble, the gold tinsel winding
+      // down from the tier above, lights, and a bare branch the snow settles on.
       if (hasDeco) {
         putAll(
           trees,
           decoX,
           isBig
-            ? [{ ch: '▟', color: SNOW }, twinkle(2), { ch: ' ', bg: PINE }, TINSEL, TINSEL, twinkle(3), { ch: '▙', color: SNOW }]
+            ? [{ ch: '▟', color: SNOW }, { ch: '◆', color: BAUBLE, bg: PINE, bold: true }, TINSEL, twinkle(2), BRANCH, twinkle(3), { ch: '▙', color: SNOW }]
             : [
                 { ch: '▟', color: PINE },
                 { ch: '•', color: bauble(1), bg: PINE, bold: true },
@@ -1087,6 +1209,8 @@ export const register: Register = on => {
 
       if (hasHut && isBig) {
         const fire = FIRE[step % FIRE.length]
+        // The lantern by the door flickers.
+        const lantern: Cell = { ch: '¡', color: at % 3 === 0 ? (FIRE[0] as string) : WINDOW, bg: WALL, bold: at % 3 !== 1 }
 
         // An icicle under the roof's left edge, and firewood stacked under its right.
         trees[hutX] = { ch: '╵', color: ICE }
@@ -1097,7 +1221,7 @@ export const register: Register = on => {
           { ch: '▐', color: WINDOW, bg: WALL },
           { ch: '┼', color: FRAME, bg: WINDOW },
           { ch: '▌', color: WINDOW, bg: WALL },
-          { ch: '¡', color: WINDOW, bg: WALL, bold: true },
+          lantern,
           { ch: '◎', color: PINE, bg: DOOR, bold: true },
           { ch: '·', color: GOLD, bg: DOOR },
           { ch: ' ', bg: WALL },
@@ -1119,23 +1243,22 @@ export const register: Register = on => {
         ])
       }
 
-      giftsX.forEach((col, n) => {
-        if (giftAt(n) === 'door') {
-          putWide(trees, col, GIFT)
-        }
-      })
-
-      if (hasFence) {
-        Array.from(FENCE).forEach((ch, i) => {
-          trees[fenceX + i] = { ch, color: WOOD }
-        })
+      // The neighbour's house: two lit windows and a door.
+      if (hasNeighbour) {
+        putAll(trees, neighbourX + 1, [
+          { ch: '■', color: WINDOW, bg: WALL },
+          { ch: ' ', bg: WALL },
+          { ch: '▮', color: DOOR, bg: WALL },
+          { ch: ' ', bg: WALL },
+          { ch: '■', color: WINDOW, bg: WALL },
+        ])
       }
 
-      if (hasHill) {
-        HILL.forEach((ch, k) => {
-          trees[hillX + k] = { ch, color: SNOW }
-        })
-        putSled(trees, 'trees')
+      // The star singers, in front of whatever they pass.
+      if (singers.x !== null) {
+        for (let n = 0; n < 3; n += 1) {
+          putWide(trees, singers.x + n * 2, KING)
+        }
       }
 
       flurry(trees, isBig ? 3 : 2, true)
@@ -1146,34 +1269,54 @@ export const register: Register = on => {
     // Snow lying under the trees. Its top is flush with the top of the cell,
     // so it always meets the trees; it deepens downward, into a second row
     // once the window is filling up. Above the pond it lies as one flat bank,
-    // so it meets the ice with no gap. Now and then the moonlight catches it.
+    // so it meets the ice with no gap. The moonlight catches it now and then,
+    // more often right under the moon.
     if (hasGround) {
       const ground = depths.map((depth, x): Cell => {
         const d = hasPond ? 6 : depth
+        const odds = hasMoon && Math.abs(x - moonX) <= 6 ? 11 : 47
 
-        if (hash(x * 29 + step * 7919) % 47 === 0) {
+        if (hash(x * 29 + step * 7919) % odds === 0) {
           return d >= 3 ? { ch: '✧', color: GOLD, bg: SNOW, bold: true } : { ch: '✧', color: SNOW, bold: true }
         }
 
         // Thin snow is one flat line; only the deep row shows the drifts.
         return { ch: d <= 2 ? '▀' : '█', color: SNOW }
       })
+      // Warm light lying on the snow; a glint keeps its own colour, so it
+      // does not vanish in the light.
+      const light = (x: number) => {
+        const cell = ground[x]
+
+        if (cell !== undefined && cell.ch !== '✧') {
+          ground[x] = { ...cell, color: LIT_SNOW }
+        }
+      }
+
+      if (hasHut) {
+        for (const x of lamps) {
+          for (let k = -2; k <= 2; k += 1) {
+            light(x + k)
+          }
+        }
+      }
 
       if (isBig) {
-        // Warm light from the windows and the lantern on the snow, and the
-        // path trodden from the door.
-        // A glint keeps its own colour, so it does not vanish in the light.
-        for (const k of [2, 3, 4, 5, 9, 10, 11]) {
-          const cell = ground[hutX + k] as Cell
-
-          if (cell.ch !== '✧') {
-            ground[hutX + k] = { ...cell, color: LIT_SNOW }
-          }
+        // Light from the windows, and the path trodden from the door.
+        for (const k of [2, 3, 4, 9, 10, 11]) {
+          light(hutX + k)
         }
         for (const k of [6, 7]) {
           const d = hasPond ? 6 : (depths[hutX + k] ?? 1)
 
           ground[hutX + k] = d >= 3 ? { ch: '▒', color: PATH, bg: SNOW } : { ch: '▀', color: PATH }
+        }
+        // A flickering lantern each side of the path.
+        for (const k of [5, 8]) {
+          const d = hasPond ? 6 : (depths[hutX + k] ?? 1)
+          const flame = FIRE[(at + k) % FIRE.length] as string
+
+          ground[hutX + k] = { ch: '¡', color: flame, bg: d >= 3 ? SNOW : undefined, bold: (at + k) % 4 !== 0 }
         }
         // The big tree's trunk, standing in the snow.
         if (hasDeco) {
@@ -1188,21 +1331,35 @@ export const register: Register = on => {
     }
 
     // In front, a frozen pond in the snow: a stone bridge with a lamp at each
-    // end, the moon shining on the ice, a fence on the far bank, and a child
-    // pulling a sled across the ice with the dog running ahead.
+    // end, the moon shining on the ice, a fence on the far bank, a child
+    // pulling a sled across the ice, and now and then the dog dashing over it.
     if (hasPond) {
       const pond: Cell[] = Array.from({ length: columns }, () => BANK)
       const left = 3
       const right = columns - 9
 
+      // Bare ice with a crack in about one cell in six; now and then a crack
+      // catches the light and sparkles for a step.
       for (let x = left; x <= right; x += 1) {
-        pond[x] = hash(x * 5 + 1) % 9 === 0 ? { ch: '╌', color: ICE_LINE, bg: POND } : { ch: ' ', bg: POND }
+        const crack = hash(x * 5 + 1)
+
+        pond[x] =
+          crack % 6 !== 0
+            ? { ch: ' ', bg: POND }
+            : hash(x * 7 + step) % 9 === 0
+              ? { ch: '✧', color: CRACK, bg: POND, bold: true }
+              : { ch: CRACKS[(crack >>> 4) % CRACKS.length] as string, color: CRACK, bg: POND }
       }
 
-      const moonX = left + Math.floor((right - left) * 0.72)
+      // Snow drifted onto the ice at both shores.
+      putAll(pond, left, [{ ch: '▌', color: SNOW, bg: POND }, { ch: '∙', color: SNOW, bg: POND }])
+      putAll(pond, right - 1, [{ ch: '∙', color: SNOW, bg: POND }, { ch: '▐', color: SNOW, bg: POND }])
 
-      for (let i = 0; i < 3; i += 1) {
-        pond[moonX + i] = { ch: (step + i) % 2 === 0 ? '─' : '╌', color: MOON, bg: POND }
+      // The moon's path on the ice, right under the moon.
+      const shineX = Math.min(right - 3, hasMoon ? moonX - 1 : left + Math.floor((right - left) * 0.72))
+
+      for (let i = 0; i < 4; i += 1) {
+        pond[shineX + i] = { ch: (step + i) % 2 === 0 ? '─' : '╌', color: CRACK, bg: SHINE, bold: i === 1 || i === 2 }
       }
       Array.from('┼─┼─┼').forEach((ch, i) => {
         pond[columns - 7 + i] = { ch, color: WALL, bg: SNOW }
@@ -1211,40 +1368,38 @@ export const register: Register = on => {
       const bridgeX = left + Math.floor((right - left) * 0.18)
       const start = right - 6
       const end = bridgeX + 1
+      const ice = { bg: POND }
 
-      // They walk under the bridge, are out of sight for a while, then come
-      // back from the right. The dog trots a cell ahead every other tick.
+      // The dog runs twice as fast, behind the child where they meet.
+      const dogX = dogAt(left, right - 1, at)
+
+      if (dogX !== null) {
+        putWide(pond, dogX, DOG, ice)
+      }
+
+      // The child walks under the bridge, is out of sight for a while, then
+      // comes back from the right.
       if (start > end) {
         const k = Math.floor(at / 2) % (start - end + 1 + 6)
 
         if (k <= start - end) {
           const x = start - k
-          const ice = { bg: POND }
 
-          putWide(pond, x + 1 - (at % 2), DOG, ice)
-          putWide(pond, x + 3, WALKER, ice)
-          putWide(pond, x + 5, SLED, ice)
+          putWide(pond, x, WALKER, ice)
+          putWide(pond, x + 2, SLED, ice)
         }
       }
 
-      // The bridge and its lamps, drawn over the walkers. A wide glyph the
-      // bridge cuts in half goes too, so the row keeps its width.
-      const from = bridgeX - 3
-      const to = bridgeX + BRIDGE.length + 2
-
-      if (pond[from]?.ch === '') {
-        pond[from - 1] = { ch: ' ', bg: POND }
-      }
-      if (pond[to + 1]?.ch === '') {
-        pond[to + 1] = { ch: ' ', bg: POND }
-      }
+      // The bridge and its lamps, drawn over the walkers.
       BRIDGE.forEach((ch, i) => {
-        pond[bridgeX + i] = { ch, color: STONE, bg: POND }
+        put(pond, bridgeX + i, { ch, color: STONE, bg: POND })
       })
       for (const lamp of [bridgeX - 2, bridgeX + BRIDGE.length + 1]) {
-        pond[lamp - 1] = { ch: ' ', bg: GLOW }
-        pond[lamp] = { ch: '¡', color: WINDOW, bg: GLOW, bold: true }
-        pond[lamp + 1] = { ch: ' ', bg: GLOW }
+        putAll(pond, lamp - 1, [
+          { ch: ' ', bg: LAMP_ICE },
+          { ch: '¡', color: WALL, bg: LAMP_ICE, bold: true },
+          { ch: ' ', bg: LAMP_ICE },
+        ])
       }
 
       scene.push(draw('pond', pond))
