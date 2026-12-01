@@ -96,3 +96,9 @@ See handovers/2026-11-30-bro1345/review-round-1.md "Decisions taken automaticall
   never push, the main loop pushes.
 - UI MRs GitLabDuo only; misc MRs label work-ap; bpp-agent MRs label bpp-agent only.
 - No bpp-shared migration merges without re-scaffolding on top of development.
+
+## 1b. Backup branch
+- github.com/CallMeAP/ai-dev-workflows `backup/session-pause-20261201-1829` (09a532ef): `skills/bpp-migrate-dev/`
+  (partial state at the stop) + `handover/` (this folder + the 3 tonight PLAN.md folders). Restore the skill with
+  `git -C ~/Entwicklung/ai-dev-workflows checkout origin/backup/session-pause-20261201-1829 -- skills/bpp-migrate-dev`
+  (then copy to ~/.claude/skills/). Left out: nothing secret-type matched.
