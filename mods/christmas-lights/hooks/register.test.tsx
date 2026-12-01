@@ -351,14 +351,21 @@ test('a child sleds down a hill and walks back up, where the band is wide enough
   expect(sprays).toBeGreaterThan(0)
   expect(puffs).toBeGreaterThan(0)
 
-  // At 80 columns the hut moves left to make room for the hill; at 60 there
-  // is no room beside the hut.
+  // At 80 and 60 columns the hut moves left to make room for the hill; at 60
+  // the snowball fight gives way, the decorated tree and the snowman stay.
   const eighty = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect((await rowOf(eighty, 'trees')) ?? '').toMatch(/◢█+◣/)
   await eighty.unmount()
   const narrow = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, bodyColumns: 60 } })
-  expect((await rowOf(narrow, 'trees')) ?? '').not.toMatch(/◢█+◣/)
+  const narrowTrees = (await rowOf(narrow, 'trees')) ?? ''
   await narrow.unmount()
+  expect(narrowTrees).toMatch(/◢█+◣/)
+  expect(narrowTrees).toContain(SNOWMAN)
+  expect(narrowTrees.slice(0, narrowTrees.indexOf('◢')).match(KID)).toBeNull()
+  // Below that there is no room for the hill.
+  const tiny = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, bodyColumns: 44 } })
+  expect((await rowOf(tiny, 'trees')) ?? '').not.toMatch(/◢█+◣/)
+  await tiny.unmount()
 })
 
 test('it snows harder as the context window fills', async ($, on) => {
@@ -934,10 +941,12 @@ test('with the eaves row, the hut has a snowy roof, icicles, warm windows, a wre
   expect(Array.from(ground).slice(hut + 6, hut + 8).join('')).toBe('▀▀')
   expect(path.length).toBeGreaterThan(0)
 
-  // With no room for the hill, a small fence stands right of the gifts.
-  const narrow = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BIG, bodyColumns: 60 } })
-  expect((await rowOf(narrow, 'trees')) ?? '').toContain('┼─┼')
-  await narrow.unmount()
+  // Where there is room, a small fence stands between the gifts and the hill.
+  const wide = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BIG, bodyColumns: 130 } })
+  const wideTrees = (await rowOf(wide, 'trees')) ?? ''
+  await wide.unmount()
+  expect(wideTrees).toContain('┼─┼')
+  expect(wideTrees.indexOf('┼─┼')).toBeLessThan(wideTrees.indexOf('◢'))
 })
 
 test('with the eaves row, the sledder still rides on top of the hill at 80 columns', async ($, on) => {

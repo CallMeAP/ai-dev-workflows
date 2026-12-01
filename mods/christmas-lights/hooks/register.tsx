@@ -643,9 +643,8 @@ export const register: Register = on => {
     const hutForHill = columns - hutCells - HILL_RUN - 6
     const wantedHutX = Math.min(Math.floor(columns * 0.62), columns - hutCells - 5)
     // Moved left for the hill when the band is a little narrow, if the
-    // children still fit left of the decorated tree.
-    const hutX =
-      wantedHutX > hutForHill && (kidsX[1] as number) + 5 < decoFor(hutForHill) - 2 ? hutForHill : wantedHutX
+    // decorated tree still fits; the children give way when they no longer fit.
+    const hutX = wantedHutX > hutForHill && decoFor(hutForHill) >= 1 ? hutForHill : wantedHutX
     // The chimney stands on the right of the roof.
     const chimney = hutX + (isBig ? 9 : 6)
     const chimneyCell: Cell = isBig ? { ch: '▓', color: CHIMNEY } : { ch: '▐', color: CHIMNEY }
@@ -655,11 +654,15 @@ export const register: Register = on => {
     const hasDeco = hasHut && decoX >= 1
     const starX = decoX + (isBig ? 3 : 2)
     const hasKids = (kidsX[1] as number) + 5 < (hasDeco ? decoX : snowmanX) - 2
-    const hillX = hutX + hutCells + 6
-    const hasHill = hasHut && hillX + HILL_RUN <= columns
-    // A small fence right of the gifts, where the hill leaves room for it.
+    // A small fence right of the gifts, where the hill leaves room for it;
+    // the hill then starts right of the fence.
     const fenceX = hutX + hutCells + 5
-    const hasFence = isBig && !hasHill && fenceX + FENCE.length < columns
+    const hillNextToGifts = hutX + hutCells + 6
+    const hillPastFence = fenceX + FENCE.length + 2
+    const hasFence =
+      isBig && (hillPastFence + HILL_RUN <= columns || (hillNextToGifts + HILL_RUN > columns && fenceX + FENCE.length < columns))
+    const hillX = hasFence ? hillPastFence : hillNextToGifts
+    const hasHill = hasHut && hillX + HILL_RUN <= columns
     // The small tree's baubles take the next light colour each step.
     const bauble = (n: number) => BULBS[(step + n) % BULBS.length]
     // The big tree's baubles each blink on their own beat.

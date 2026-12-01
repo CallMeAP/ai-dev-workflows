@@ -412,7 +412,7 @@ const TREE = [
 // The snowman: three shaded snowballs, a top hat with a red band, coal eyes
 // and smile, a carrot nose, a striped scarf, stick arms and coal buttons.
 const SNOWMAN = [
-  '<g transform="translate(470 836) scale(0.6) translate(-470 -836)">',
+  '<g transform="translate(470 836) scale(0.55) translate(-470 -836)">',
   '<circle cx="470" cy="800" r="36" fill="url(#ball)"/><circle cx="470" cy="746" r="26" fill="url(#ball)"/><circle cx="470" cy="706" r="19" fill="url(#ball)"/>',
   '<path d="M446 744l-30 -18m10 6l-4 -10m-6 4l-10 -2M494 744l28 -20m-8 6l6 -9m4 3l10 -4" stroke="#5a3d2a" stroke-width="3" stroke-linecap="round" fill="none"/>',
   '<ellipse cx="470" cy="688" rx="22" ry="5" fill="#1b1b24"/><rect x="457" y="656" width="26" height="32" rx="2" fill="#1b1b24"/><rect x="457" y="678" width="26" height="6" fill="#c8323c"/><circle cx="479" cy="681" r="3" fill="#2f8a55"/>',
