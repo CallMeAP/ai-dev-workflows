@@ -1,0 +1,273 @@
+== test-flow.sh
+PASS: green run exits 0
+PASS: green run verifies dev history
+PASS: green run applied the pending id to dev
+FAIL: green run, no package with S -> force-shared-release with the reason (missing [NEXT bpp-force-shared-release (no published BPP.Shared.NET package contains e077b5b0; dev DB migrated to e077b5b0: 20260301000000_AddCol])
+PASS: green run summary
+PASS: green run moves last-reviewed-sha to S
+PASS: green run writes release-pending
+PASS: local Down uses the DbMigrator csproj for project and startup project, no --connection on argv
+PASS: local password never on a dotnet argv
+PASS: local Down gets the checked local connection via env
+PASS: build runs right before the probe (settings check in between)
+PASS: probe uses the DbMigrator csproj
+PASS: only the local Down and the dev migrator run see a connection string (caller's dev env var is removed)
+PASS: exactly one dotnet call is the dev write, via the wrapper
+PASS: worktree removed after the run
+PASS: lock released after the run
+PASS: git knows no leftover worktree
+PASS: dev password not in output
+PASS: local password not in output
+PASS: no password in any state or run dir file
+FAIL: newest package has S and a consumer is older -> bump (missing [NEXT bpp-bump-shared-version 2026.3.1.7+e077b5b0 (2026.3.1.7+e077b5b0 contains e077b5b0 and is newer than the pin of: bpp-cons1; dev DB migrated to])
+FAIL: bump case names no force release (found forbidden text)
+FAIL: newest package older than S -> force release (missing [NEXT bpp-force-shared-release (newest package 2026.2.1.5+c7debbab does not contain e077b5b0])
+FAIL: no consumer older than the package -> force release (missing [NEXT bpp-force-shared-release (every consumer already pins 2026.3.1.7+e077b5b0 or newer])
+FAIL: package sha unknown on origin/development -> force release (missing [NEXT bpp-force-shared-release (newest package 2026.3.1.7+deadbeef does not contain e077b5b0])
+PASS: second run, nothing pending, exits 0
+PASS: nothing pending reported
+PASS: release still asked for while release-pending exists
+PASS: follow-up lookup prints no ABORT line
+PASS: release-done exits 0
+PASS: release-done clears release-pending
+PASS: no release NEXT after release-done
+PASS: release-done needs a package version
+PASS: check exits 0
+PASS: check does not write dev
+PASS: check never runs the dev migrator
+PASS: check does not move last-reviewed-sha
+PASS: check ran the local up/down/up
+PASS: check says no dev write
+PASS: check --no-local exits 0
+PASS: check --no-local leaves the local DB alone
+PASS: check --no-local runs no ef database update
+PASS: run --no-local is refused
+PASS: history change before the write -> exit 13
+PASS: drift abort line
+PASS: drift: dev migrator not called
+PASS: extra id after apply -> exit 17
+PASS: verify names extra ids
+PASS: verify failure writes no release-pending
+PASS: missing id after apply -> exit 17
+PASS: verify names missing ids
+PASS: verify failure keeps last-reviewed-sha
+PASS: dev migrator failure -> exit 16
+PASS: apply abort line
+PASS: apply failure log is redacted
+PASS: release-staging lock -> exit 14
+PASS: own lock held -> exit 14
+PASS: a held lock of another run is not removed
+PASS: stale own lock is taken over
+PASS: old dev transactions -> exit 14
+PASS: busy names old transactions
+PASS: busy: dev migrator not called
+FAIL: cleanup refuses while a live run holds the lock (expected [14], got [0])
+FAIL: cleanup names the live run (missing [live run 20260101-000000-1531358 (pid 1531358) holds])
+FAIL: cleanup touched neither lock nor worktree of a live run (expected [yes], got [])
+/home/alex/.claude/skills/bpp-migrate-dev/tests/test-flow.sh: line 157: /tmp/tmp.RK9KgCQyOd/w.LeNK/state/lock.d/owner: No such file or directory
+PASS: cleanup removes the lock of a dead run
+PASS: cleanup says lock removed
+PASS: dead run: lock and worktree gone
+PASS: cleanup waited for the lock guard
+PASS: local Down failure -> exit 12
+PASS: local test abort names the down step
+PASS: down failure carries the drift hint
+PASS: local password redacted in the failure tail
+PASS: local test failure: no dev write
+PASS: worktree removed after an abort
+PASS: lock released after an abort
+PASS: runs.log records the abort
+FAIL: worktree appsettings.*.json not on the local DB -> exit 15, also with --no-local (expected [15], got [11])
+FAIL: names the bad settings file (missing [appsettings.Development.json points at 10.0.0.5:5432/bpp])
+PASS: probe never ran before the settings check
+FAIL: run: same settings abort (expected [15], got [11])
+PASS: local stack DB differs from the migrator's -> exit 15
+PASS: dotnet-ef 9 with EF Design 10 -> exit 15
+PASS: prints the exact update line for the user
+PASS: never suggests installing a tool
+PASS: never runs dotnet tool
+PASS: build failure before the probe -> exit 11
+PASS: build abort line
+PASS: build tail shown
+PASS: build tail redacted
+PASS: build log in the run dir redacted
+PASS: probe failure -> exit 11
+PASS: probe abort line
+PASS: probe tail redacted
+PASS: probe log in the run dir redacted
+PASS: non-empty probe -> exit 11
+PASS: probe abort line
+test-flow.sh: 85 passed, 12 failed
+== test-prechecks.sh
+PASS: DROP-COLUMN -> exit 11
+PASS: DROP-COLUMN line with ack key
+PASS: PIN: consumer pinned before the migration
+PASS: PIN needs its own ack
+PASS: DROP-COLUMN + PIN acked -> green
+PASS: deployed pin contains the migration -> PIN passes
+PASS: consumers ahead reported
+PASS: red consumer deploy job -> exit 11
+PASS: PIN names the red deploy
+PASS: DROP-TABLE
+PASS: RENAME
+PASS: NOT NULL with NULL rows -> exit 11
+PASS: NOT-NULL names the count
+PASS: NOT NULL without NULL rows passes
+PASS: NOT-NULL ok line
+PASS: NULL count is one read-only COPY query
+PASS: WARN-only migration is green
+PASS: ADD-NOT-NULL warns
+PASS: ALTER-TYPE warns
+PASS: NO-DOWN warns
+PASS: BIG-TABLE warns
+PASS: SQL DROP TABLE
+PASS: DELETE without WHERE
+PASS: UPDATE / DELETE with WHERE is WARN only
+PASS: SQL-CHANGE warns
+PASS: helper-built SQL warns
+PASS: CONCURRENTLY in a transaction
+PASS: CONCURRENTLY with suppressTransaction passes
+PASS: ADD VALUE used later in the migration
+PASS: ADD VALUE not used afterwards is WARN
+PASS: ADD-VALUE warns
+PASS: ADD VALUE with suppressTransaction is fine
+PASS: DOWN-RAISES warns
+PASS: OUT-OF-ORDER warns
+PASS: BACKFILL warns
+PASS: SNAPSHOT warns
+PASS: pending id named in a rollout note -> exit 11
+PASS: ROLLOUT line
+PASS: ROLLOUT acked -> green
+PASS: own email on a direct push (no MR evidence) -> exit 11
+PASS: own email alone is not enough
+PASS: own commit in an MR authored by apittrich -> no abort
+PASS: own migrator change is reported as INFO with the MR
+PASS: own commit in an MR approved by apittrich -> no abort
+PASS: approved MR named in the INFO line
+PASS: own email in a colleague's MR nobody of us approved -> exit 11
+PASS: Program.cs changed by a colleague (reviewed MR) -> exit 11
+PASS: names the Program.cs commit
+FAIL: ack with a longer sha prefix passes (expected [0], got [11])
+PASS: Readme change is WARN only
+PASS: Readme change warns
+PASS: applied migration edited -> exit 11
+PASS: MODIFIED-APPLIED line
+PASS: dev ahead -> exit 13
+PASS: DEV-AHEAD line with options
+PASS: DEV-AHEAD acked -> green
+PASS: red pipeline at S -> exit 11
+PASS: PIPELINE line
+PASS: pipeline still running after the wait -> exit 15, no ping-worthy check abort
+PASS: running pipeline message
+PASS: no pipeline for S -> exit 15
+PASS: review ABORT collected + running pipeline -> exit 10, no wait
+PASS: did not wait for the pipeline
+PASS: says the pipeline was not awaited
+test-prechecks.sh: 63 passed, 1 failed
+== test-review.sh
+PASS: colleague direct push -> exit 10
+PASS: abort line names sha, author, subject, direct-push
+PASS: review abort: no dev write
+PASS: --ack without --ack-reason is refused
+PASS: acked sha with a reason passes
+PASS: ack reason written to runs.log
+PASS: MR merged by apittrich passes
+PASS: MR approved by apittrich passes
+PASS: approved=true with empty approved_by -> exit 10
+PASS: abort line names the MR and why
+PASS: --ack !iid passes the MR's commits
+PASS: MR not into development -> exit 10
+PASS: author self but committer colleague needs an MR -> exit 10
+PASS: squash commit maps to its MR
+PASS: merge commit maps to its MR
+PASS: approval older than the last push -> exit 10
+PASS: names the old approval
+PASS: approval newer than the last push passes
+PASS: no baseline -> exit 15
+PASS: suggests the commit that added dev's newest migration
+PASS: --since with a reason works
+PASS: base not an ancestor of S -> exit 15
+PASS: colleague commit of a pending file is gated even before the base
+PASS: names the pending file's commit
+PASS: colleague snapshot change is gated even before the base
+PASS: names the snapshot commit
+PASS: own MR squashed and merged by a colleague passes
+PASS: own MR passes as authored-by-apittrich
+PASS: own MR merged by a colleague (merge commit by the colleague) passes
+PASS: the same MR authored by a colleague still aborts
+PASS: names the colleague's merge commit
+PASS: review and pre-check aborts: exit code of the first (review)
+PASS: one pass: review line
+PASS: one pass: pre-check line in the same run
+PASS: one pass: PIN line in the same run
+PASS: dev-ahead first -> exit 13
+PASS: one pass: dev-ahead line
+PASS: one pass: review line after dev-ahead
+PASS: one pass: pre-check line after dev-ahead
+PASS: one pass: old dotnet-ef line too
+PASS: acked snapshot commit passes in check
+PASS: check mode persists no ack
+PASS: acked snapshot commit passes in run
+PASS: green run persists the acked sha
+PASS: next run without acks: the acked snapshot commit stays acked
+PASS: says acked earlier
+PASS: MR ack passes in run
+PASS: MR ack persisted per commit with its key
+PASS: own release-trigger commit passes; nothing pending is green
+test-review.sh: 49 passed, 0 failed
+== test-static.sh
+PASS: SKILL.md frontmatter name
+PASS: SKILL.md description starts with Use when
+PASS: SKILL.md has no dollar-digit sequence
+PASS: SKILL.md has a Red Flags section
+PASS: SKILL.md has a Common Mistakes table
+PASS: SKILL.md exit 15: pipeline still running
+PASS: SKILL.md exit 15: rerun later
+PASS: SKILL.md exit 15: NO-BASELINE needs the user
+PASS: SKILL.md does not invite fixing tooling
+PASS: SKILL.md never says tool install
+FAIL: SKILL.md result table names the bump follow-up (missing [NEXT bpp-bump-shared-version])
+FAIL: SKILL.md: repos kept for their own MR are listed (missing [kept for their own MR])
+FAIL: DESIGN.md SNAPSHOT row matches the code (missing [| SNAPSHOT | `git diff B..S` of the snapshot: names in removed `HasColumnName("x")` / `ToTable("x")` lines])
+FAIL: DESIGN.md SQL-DESTROY row matches the code (missing [DROP\s+(TABLE|COLUMN|SCHEMA|TYPE|VIEW|MATERIALIZED|FUNCTION|SEQUENCE|DATABASE)])
+FAIL: DESIGN.md BIG-TABLE row matches the code (missing [to_regclass])
+PASS: DESIGN.md does not claim nothing was built
+PASS: DESIGN.md lists the real layout
+PASS: DESIGN.md has no old layout names
+PASS: scripts never use the MigrationId column
+PASS: scripts never read a secret themselves
+PASS: scripts hold no Password=
+PASS: scripts never run migrations remove
+PASS: no cat /dev/zero
+PASS: scripts never suggest tool install
+PASS: scripts never pass a connection string on argv
+PASS: scripts executable
+FAIL: shellcheck findings: run (cd /home/alex/.claude/skills/bpp-migrate-dev/tests/.. && shellcheck -x migrate-dev.sh; shellcheck -e SC2034,SC2154 lib/*.sh; shellcheck -x tests/*.sh)
+test-static.sh: 21 passed, 6 failed
+== test-units.sh
+PASS: ack: 7-char sha prefix matches the full sha
+PASS: ack: MR iid
+PASS: ack: other MR iid does not match
+PASS: ack: id:CHECK
+PASS: ack: same id, other check does not match
+PASS: ack: sha prefix with a check
+PASS: ack: sha prefix with another check does not match
+PASS: ack: prefix shorter than 7 does not match
+PASS: stale lock: only one racing run takes it over
+PASS: conn_target: default port, 127.0.0.1 = localhost
+PASS: conn_target: Server key, quotes, spaces
+PASS: splitter: four Up statements despite ; inside strings and comments
+PASS: splitter: empty Down has no statements
+PASS: splitter: verbatim string kept whole
+PASS: splitter: raw string kept whole
+PASS: splitter: comments dropped
+PASS: rollout: one note paragraph found
+PASS: rollout: id only in the note text is found
+PASS: rollout: other paragraphs ignored
+PASS: id regex accepts 20260101000000_Init
+PASS: id regex accepts 20261111130725_RenameVollmachtToAbschlussvollmacht
+PASS: id regex rejects BppContextModelSnapshot
+PASS: id regex rejects WishesAndNeedsSeedSqlUtil
+PASS: id regex rejects 2026010100000_Short
+test-units.sh: 24 passed, 0 failed
+RESULT: 3 test file(s) failed
