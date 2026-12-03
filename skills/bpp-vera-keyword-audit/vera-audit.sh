@@ -13,6 +13,7 @@
 #   vera-audit.sh manifest           write out/manifest.json: one inventory row per tenant + contract sample status
 #                                    (exit 1 = a tenant has no inventory row)
 #   check-fingerprints and manifest only read out/results.tsv, out/row-*/ and logs/skipped-*.log (no VERA calls).
+#   swap, run, run-all and refetch first run 'vera-session.sh selftest' and abort on FAIL (log: logs/selftest.log).
 #
 # Credential values are never printed. Effective config = appsettings.json + appsettings.local.json ONLY
 # (ASPNETCORE_ENVIRONMENT=local is forced; any env override of the gates aborts).
@@ -34,6 +35,17 @@ SMOKE_COOLDOWN=${SMOKE_COOLDOWN:-10}       # pause after a smoke run before the 
 # shellcheck source=../bpp-vera-prod-session/vera-session.sh
 source "$(dirname "$SELF")/../bpp-vera-prod-session/vera-session.sh" || { echo "ABORT: shared vera-session.sh missing" >&2; exit 1; }
 mkdir -p "$OUT" "$LOG" "$STATE"
+
+selftest_gate() { # leak selftest of the shared script; must pass before the first swap
+  local log=$LOG/selftest.log
+  # own process: selftest sets an EXIT trap and copies its own script file
+  if bash "$(dirname "$SELF")/../bpp-vera-prod-session/vera-session.sh" selftest >"$log" 2>&1 \
+     && [[ "$(tail -n1 "$log")" == "selftest: PASS" ]]; then
+    echo "selftest: PASS"
+  else
+    grep -v '^PASS ' "$log" >&2; die "vera-session.sh selftest failed, nothing swapped (log: $log)"
+  fi
+}
 
 catalog() { # catalog <idx> -> writes $OUT/row-<idx>/catalog.json + prints fingerprint
   local idx=$1 t p; local dir=$OUT/row-$idx
@@ -244,13 +256,13 @@ esac
 cd "$MAIN" || die "main checkout missing"
 case "${1:-}" in
   preflight) preflight ;;
-  swap) preflight && swap "$2" ;;
+  swap) selftest_gate && preflight && swap "$2" ;;
   restore) restore ;;
-  run) trap 'app_stop; restore' EXIT; line=$(run_one "$2" "${3:-0}"); rc=$?
+  run) selftest_gate; trap 'app_stop; restore' EXIT; line=$(run_one "$2" "${3:-0}"); rc=$?
     echo "$line"; [[ -n "$line" ]] && update_results "$line"; exit $rc ;;
-  run-all) echo 0 >"$STATE/total"; run_all ;;
+  run-all) selftest_gate; echo 0 >"$STATE/total"; run_all ;;
   refetch) # refetch <idx>: re-run only the inventory for one row (e.g. after contract-search 500s)
-    trap 'app_stop; restore' EXIT; preflight || exit 1; swap "$2" >/dev/null; build "$2" || exit 1
+    selftest_gate; trap 'app_stop; restore' EXIT; preflight || exit 1; swap "$2" >/dev/null; build "$2" || exit 1
     echo 0 >"$STATE/row"; app_start "$2"; inventory "$2" ;;
-  *) sed -n 2,19p "$SELF"; exit 1 ;;
+  *) sed -n 2,20p "$SELF"; exit 1 ;;
 esac

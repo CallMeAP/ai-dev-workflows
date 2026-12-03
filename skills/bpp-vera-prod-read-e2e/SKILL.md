@@ -99,6 +99,20 @@ dotnet test BPP.VeraConnector.NET.Integration.Tests/BPP.VeraConnector.NET.Integr
 
 `VeraProdReadOnly` probes are `[Explicit]` + inert unless `appsettings.local.json` points VERA at PROD and `ReadTestAnchor:CustomerVeraId` (for anchor-based tests) is set; the discovery probe needs no anchor. Never force `[Explicit]` WRITE tests.
 
+## Phase12 (VeraProdReadOnly autodiscovery): 2nd GoUser token
+
+`CustomerSearch_ReturnsSameBookForEveryGoUserOfTenant` needs `VeraDebugTestConsts.VeraUserToken2` = a 2nd, different
+token of the **same** VERA tenant; `GlobalTestSetup` then seeds GoUser `e2e-vera-2` with it. Empty (as committed) ->
+the test fails with a message saying so. Never commit a value. Run it through skill `bpp-vera-prod-session`, after
+`bash ~/.claude/skills/bpp-vera-prod-session/vera-session.sh selftest` printed `selftest: PASS` and the user's go:
+
+```bash
+bash ~/.claude/skills/bpp-vera-prod-session/vera-session.sh test <sel> --token2 <sel2> "Category=VeraProdReadOnly&FullyQualifiedName~Phase12"
+```
+
+`<sel>`/`<sel2>` = two rows of one tenant with different tokens (e.g. g&o brokernet; O3's brokers share one token).
+The script restores the consts (`VeraUserToken2` empty again) and rebuilds on exit. Never type a token by hand.
+
 ## Diagnosing failures (read-only, so never a write risk)
 
 - **Health 503 / reads 500, host TCP-reachable** → **FIRST suspect: missing mTLS cert** `gobrokernet.p12` in `App/Certificates/` (Step 2). Otherwise a VERA token/credential problem. The generic 500 handler masks the inner exception; check the `health` 503 body (`Error` field) or the App server log.

@@ -39,6 +39,10 @@ creds). Also `bpp-start-local-stack` (Postgres, Redis). Fleet-wide catalog runs:
 
 `S=~/.claude/skills/bpp-vera-prod-session/vera-session.sh`
 
+0. `bash $S selftest` must end with `selftest: PASS` before any command that touches real creds (`use`, `test`,
+   `swap`, `set-token2`). It runs swap, set-token2, restore, leak-check and the filter guard in a temp sandbox with
+   dummy canary creds and checks no canary reaches any output; it never reads the real creds.csv, consts or backup.
+   `FAIL` -> stop, tell the user.
 1. `bash $S resolve <sel>`: confirm the row (idx, tenant name, go_user_id) with what the task needs.
 2. `bash $S poll --dry-run <paths>`: every line must say `ALLOW` (no network).
 3. `bash $S preflight`: every flag must be `True`. Start the local stack. Show the user the preflight line, the
@@ -53,6 +57,22 @@ creds). Also `bpp-start-local-stack` (Postgres, Redis). Fleet-wide catalog runs:
 
 `swap <sel>` + `restore` exist for manual use: `swap` does NOT restore itself, so follow it with `restore`.
 
+## Test runs: `test` and `set-token2`
+
+`bash $S test <sel> [--token2 <sel2>] "<filter>"` (with `run_in_background`, same preflight + go as `use`): swap
+[-> `set-token2`] -> build -> `dotnet test --no-build --filter`, then **always** restore + rebuild + leak-check. It
+prints only the summary lines (cred values masked as `<masked col>`), the exit code and the log path under
+`.../session/logs/`. The filter is checked before any swap: `&` terms only (no `|`, no parentheses), one term is
+`Category=VeraProdReadOnly` or `FullyQualifiedName~...Phase1_Smoke...`, nothing with `VeraWrite`. No smoke runs
+first: for connectivity run `test <sel> FullyQualifiedName~Phase1_Smoke` separately.
+
+`--token2 <sel2>` / `set-token2 <sel2>` put row `<sel2>`'s token into `VeraDebugTestConsts.VeraUserToken2`. Only for
+Phase12 `CustomerSearch_ReturnsSameBookForEveryGoUserOfTenant`, which needs 2 GoUsers of one tenant with 2
+**different** tokens (e.g. our own g&o brokernet tenant; O3's brokers share one token, so it is refused). It refuses
+another tenant, an empty or the same token, consts without a `VeraUserToken2` line (pull vera development first) and a
+backup whose `VeraUserToken2` is not empty. `status` shows the `VeraUserToken2` state by row idx only. Plain
+`set-token2` does NOT restore itself: follow it with `restore` and a build.
+
 ## Red Flags - STOP
 
 | About to... | Why it is wrong |
@@ -66,6 +86,9 @@ creds). Also `bpp-start-local-stack` (Postgres, Redis). Fleet-wide catalog runs:
 | delete the backup when preflight says `backup_consistent=False` | the backup may be the only copy of the user's own creds; `status`, then ask |
 | run again because "the user said go earlier" | a go covers one run |
 | edit `vera-session.sh` while a run uses it | bash reads lazily: write a new file, then `mv` |
+| skip `selftest` before a real-creds command ("it passed yesterday") | it is the proof that no cred value reaches the output; run it each session |
+| edit `vera-session.sh` and not re-run `selftest` | a changed print or path can leak creds or hit the real files; `selftest: PASS` again before the next real run |
+| type a token or cred value by hand (into the consts, a filter, a command) | it lands in the transcript; tokens only go in via `swap` / `set-token2` |
 
 ## Common mistakes
 

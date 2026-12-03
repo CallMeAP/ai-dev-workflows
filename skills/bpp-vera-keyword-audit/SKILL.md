@@ -20,7 +20,7 @@ Support files (this directory; invoke through the interpreter):
 | File | What |
 |---|---|
 | `vera-tenant-creds.sql` | PROD query: one row per GoUser with a VERA token, per tenant (`idx`, `tenant_idx`, `user_idx`, creds) |
-| `vera-audit.sh` | driver: `preflight`, `run-all`, `run <idx> [1]` (updates `results.tsv`), `refetch <idx>`, `check-fingerprints`, `manifest`, `swap`, `restore` |
+| `vera-audit.sh` | driver: `preflight`, `run-all`, `run <idx> [1]` (updates `results.tsv`), `refetch <idx>`, `check-fingerprints`, `manifest`, `swap`, `restore`; `swap`/`run`/`run-all`/`refetch` first run `vera-session.sh selftest` and abort on FAIL |
 | `../bpp-vera-prod-session/vera-session.sh` | sourced by `vera-audit.sh`: preflight, swap, restore, build, smoke, App start/stop, rate-limited `get` (single-tenant runs: skill `bpp-vera-prod-session`) |
 | `vera-keyword-audit.workflow.js` | analyze -> verify -> implement (TDD) -> review; args below |
 | `leak-scan.py` | scans a git range for tenant names / cred values from `creds.csv`, prints only column + file:line |
@@ -45,7 +45,9 @@ override. `appsettings.local.json` points `Vera` at PROD, the mTLS cert is in pl
 Start Postgres + Redis (`bpp-start-local-stack`). Show the user preflight output + row/tenant counts + the command of
 step 3 and wait for an explicit go for this prod run.
 
-**3. run-all (background).** `run-all` refuses while `out/` holds row dirs of an earlier audit (row idx shift when GoUsers
+**3. run-all (background).** `run-all` (also `run`, `refetch`, `swap`) first runs `vera-session.sh selftest` (dummy
+canary creds in a temp sandbox, log `logs/selftest.log`) and aborts before any swap unless it prints `selftest: PASS`.
+`run-all` refuses while `out/` holds row dirs of an earlier audit (row idx shift when GoUsers
 are added): first `mv out out.<date>; mv logs logs.<date>` in the audit dir. Then
 `mkdir -p ~/Downloads/.vera-audit/logs && bash ~/.claude/skills/bpp-vera-keyword-audit/vera-audit.sh run-all > ~/Downloads/.vera-audit/logs/run-all.log 2>&1`
 with `run_in_background`; do not poll, wait for the exit notice. Per row: swap creds -> build -> Phase1 smoke
@@ -104,6 +106,7 @@ tenants/catalogs/rows (counts, T<idx> only), per-area verdicts, **Decisions take
 | add salutation-like free-text fields (Anrede, Briefanrede, names) to the inventory `ENUM_KEYS` | they carry customer names; enum_values must stay value counts of real enums |
 | build the manifest after a fingerprint mismatch | one representative user per tenant is then unproven; stop and report |
 | edit `vera-audit.sh` or `vera-session.sh` while it runs | bash reads scripts lazily; write a new file, then `mv` it over the old one |
+| edit `vera-session.sh` and not run `bash .../vera-session.sh selftest` | the audit's own gate would stop the run anyway; check `selftest: PASS` right after the edit |
 | re-run without the user's go because "the last audit was approved" | a go covers one prod run |
 
 ## Lessons learned
