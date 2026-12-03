@@ -20,7 +20,7 @@ Support files (this directory; invoke through the interpreter):
 | File | What |
 |---|---|
 | `vera-tenant-creds.sql` | PROD query: one row per GoUser with a VERA token, per tenant (`idx`, `tenant_idx`, `user_idx`, creds) |
-| `vera-audit.sh` | driver: `preflight`, `run-all`, `run <idx> [1]` (updates `results.tsv`), `refetch <idx>`, `check-fingerprints`, `manifest`, `swap`, `restore`; `swap`/`run`/`run-all`/`refetch` first run `vera-session.sh selftest` and abort on FAIL |
+| `vera-audit.sh` | driver: `preflight`, `run-all`, `run <idx> [1]` (updates `results.tsv`), `refetch <idx>`, `check-fingerprints`, `manifest`, `swap`, `restore`; `swap`/`run`/`run-all`/`refetch` first run `vera-session.sh selftest` + `preflight_session` (needs the commit guard: `vera-session.sh install-guard`) and abort on FAIL; on exit (and `restore`) every swapped row is restored, rebuilt and leak-checked |
 | `../bpp-vera-prod-session/vera-session.sh` | sourced by `vera-audit.sh`: preflight, swap, restore, build, smoke, App start/stop, rate-limited `get` (single-tenant runs: skill `bpp-vera-prod-session`) |
 | `vera-keyword-audit.workflow.js` | analyze -> verify -> implement (TDD) -> review; args below |
 | `leak-scan.py` | scans a git range for tenant names / cred values from `creds.csv`, prints only column + file:line |

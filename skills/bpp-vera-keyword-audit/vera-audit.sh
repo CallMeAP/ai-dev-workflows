@@ -3,7 +3,7 @@
 #
 #   vera-audit.sh preflight          write gates + environment check (exit 1 = unsafe)
 #   vera-audit.sh swap <idx>         put cred row <idx> into VeraDebugTestConsts.cs (backs up the original once)
-#   vera-audit.sh restore            put the original VeraDebugTestConsts.cs back
+#   vera-audit.sh restore            put the original VeraDebugTestConsts.cs back, rebuild, leak-check
 #   vera-audit.sh run <idx> [inv]    swap + build + smoke (1 retry) + catalog fingerprint [+ inventory];
 #                                    updates that row in out/results.tsv, restores the original consts at the end
 #   vera-audit.sh refetch <idx>      swap + build + inventory only (re-fetch after VERA 500s); restores at the end
@@ -127,10 +127,22 @@ PY
   rm -rf "$dir/tmp"
 }
 
+audit_cleanup() { # EXIT trap: stop App, restore, rebuild, leak-check every row swapped in this run
+  app_stop; restore >/dev/null; echo "consts: $(verify_restored)"
+  local rows; rows=$(paste -sd, "$STATE/swapped" 2>/dev/null)
+  [[ -n "$rows" ]] || return 0
+  # run_one runs in a subshell, so the swapped rows come from a file, not from variables
+  if build restore >/dev/null 2>&1; then echo "rebuilt with original consts"
+  else echo "WARNING: rebuild after restore failed: bin/ still holds swapped creds"; fi
+  leak_check "$rows" "$LOG" "$SLN"/*/bin/Debug "$SLN"/*/obj/Debug && rm -f "$STATE/swapped"
+}
+
+note_swap() { echo "$1" >>"$STATE/swapped"; } # remembers a swapped row for audit_cleanup
+
 run_one() { # run_one <idx> <with_inventory 0|1>  -> one TSV line on stdout
   local idx=$1 inv=${2:-0} s fp="-" n="-"
   preflight >/dev/null || exit 1
-  swap "$idx" >/dev/null
+  note_swap "$idx"; swap "$idx" >/dev/null
   build "$idx" || { echo -e "$idx\tbuild-failed\t-\t-"; return 1; }
   s=$(smoke "$idx") || { echo -e "$idx\tsmoke-$s\t-\t-"; return 1; }
   sleep "$SMOKE_COOLDOWN"
@@ -164,9 +176,10 @@ PY
 run_all() {
   # row dirs of an earlier audit would be read by manifest (idx shifts when GoUsers are added) - start clean
   compgen -G "$OUT/row-*" >/dev/null && die "$OUT holds a previous audit: move out/ and logs/ aside first"
-  trap 'app_stop; restore; echo "results: $OUT/results.tsv"' EXIT
+  # before the trap: a refused preflight (e.g. backup differs) must not trigger a restore over a foreign swap
+  preflight_session || exit 1
+  trap 'audit_cleanup; echo "results: $OUT/results.tsv"' EXIT
   trap 'exit 130' INT TERM
-  preflight || exit 1
   # the backup is taken once; if it differs from the consts now, a swap is still in place or the backup is stale
   if [[ -f "$BACKUP" ]] && ! cmp -s "$BACKUP" "$CONSTS"; then
     trap - EXIT; die "backup differs from VeraDebugTestConsts.cs (swap left in place or stale backup): resolve by hand"
@@ -256,13 +269,13 @@ esac
 cd "$MAIN" || die "main checkout missing"
 case "${1:-}" in
   preflight) preflight ;;
-  swap) selftest_gate && preflight && swap "$2" ;;
-  restore) restore ;;
-  run) selftest_gate; trap 'app_stop; restore' EXIT; line=$(run_one "$2" "${3:-0}"); rc=$?
+  swap) selftest_gate && preflight_session && note_swap "$2" && swap "$2" ;;  # manual: restore + build afterwards
+  restore) audit_cleanup ;;   # also rebuilds and leak-checks the rows swapped since the last cleanup
+  run) selftest_gate; preflight_session || exit 1; trap 'audit_cleanup' EXIT; line=$(run_one "$2" "${3:-0}"); rc=$?
     echo "$line"; [[ -n "$line" ]] && update_results "$line"; exit $rc ;;
   run-all) selftest_gate; echo 0 >"$STATE/total"; run_all ;;
   refetch) # refetch <idx>: re-run only the inventory for one row (e.g. after contract-search 500s)
-    selftest_gate; trap 'app_stop; restore' EXIT; preflight || exit 1; swap "$2" >/dev/null; build "$2" || exit 1
+    selftest_gate; preflight_session || exit 1; trap 'audit_cleanup' EXIT; note_swap "$2"; swap "$2" >/dev/null; build "$2" || exit 1
     echo 0 >"$STATE/row"; app_start "$2"; inventory "$2" ;;
   *) sed -n 2,20p "$SELF"; exit 1 ;;
 esac
