@@ -19,6 +19,7 @@
 #                                              'FullyQualifiedName~...Phase1_Smoke...'; no 'VeraWrite' (else refused
 #                                              before any swap)
 #   vera-session.sh restore                    put the original consts back, verify with cmp
+#   vera-session.sh install-guard              local pre-commit hook in the main checkout that refuses commits of cred files
 #   vera-session.sh selftest                   swap/set-token2/restore/leak-check/filter guard in a temp sandbox with
 #                                              dummy canary creds; never reads the real creds.csv, consts or backup
 #
@@ -83,15 +84,36 @@ if ew is not False or wt is not False or lew is not False or lwt is not False:
 PY
 }
 
+guard_hook_body() { # local pre-commit hook (never committed): refuses commits that include files holding VERA PROD creds
+  cat <<'HOOK'
+#!/usr/bin/env bash
+# vera-session commit guard (local only, never committed): refuse commits that include files holding VERA PROD creds.
+blocked=$(git diff --cached --name-only | grep -E '(^|/)(VeraDebugTestConsts\.cs|appsettings\.local\.json|VeraConnectorWebApplicationFactory\.cs)$')
+if [ -n "$blocked" ]; then
+  echo "pre-commit: refused - these files may hold VERA PROD creds or local test config:" >&2
+  echo "$blocked" >&2
+  echo "Unstage them (git restore --staged <file>) and commit only the files you mean." >&2
+  exit 1
+fi
+HOOK
+}
+
+install_guard() { # install-guard: writes the commit guard into MAIN's pre-commit hook (refuses to replace a foreign hook)
+  local h; h=$(git -C "$MAIN" rev-parse --path-format=absolute --git-path hooks/pre-commit) || die "no git dir at $MAIN"
+  if [[ -e "$h" ]] && ! grep -q 'vera-session commit guard' "$h"; then die "a foreign pre-commit hook exists at $h: merge the guard by hand"; fi
+  guard_hook_body >"$h.new" && chmod 755 "$h.new" && mv "$h.new" "$h" && echo "commit guard installed: $h"
+}
+
 preflight_session() { # preflight + PROD target, mTLS cert, main checkout on development, backup, nothing staged
   preflight || exit 1
   local gd cd top br staged
   gd=$(git -C "$MAIN" rev-parse --absolute-git-dir 2>/dev/null); cd=$(git -C "$MAIN" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
   top=$(git -C "$MAIN" rev-parse --show-toplevel 2>/dev/null); br=$(git -C "$MAIN" branch --show-current 2>/dev/null)
   staged=$(git -C "$MAIN" diff --cached --name-only | grep -cE 'VeraDebugTestConsts\.cs|appsettings\.local\.json|WebApplicationFactory')
-  python3 -I - "$APP" "$CREDS" "$BACKUP" "$CONSTS" "$([[ "$gd" == "$cd" && "$top" == "$MAIN" ]] && echo 1)" "$br" "$staged" <<'PY' || exit 1
+  local hook; hook=$(git -C "$MAIN" rev-parse --path-format=absolute --git-path hooks/pre-commit 2>/dev/null)
+  python3 -I - "$APP" "$CREDS" "$BACKUP" "$CONSTS" "$([[ "$gd" == "$cd" && "$top" == "$MAIN" ]] && echo 1)" "$br" "$staged" "$hook" <<'PY' || exit 1
 import filecmp, json, os, stat, sys
-app, creds, backup, consts, main_ok, branch, staged = sys.argv[1:8]
+app, creds, backup, consts, main_ok, branch, staged, hook = sys.argv[1:9]
 base = json.load(open(f"{app}/appsettings.json")).get("Vera", {})
 loc = json.load(open(f"{app}/appsettings.local.json")).get("Vera", {})
 eff = lambda k: loc.get(k) if loc.get(k) is not None else base.get(k)
@@ -106,13 +128,17 @@ checks = {
     "creds_csv_mode_600": os.path.isfile(creds) and stat.S_IMODE(os.stat(creds).st_mode) == 0o600,
     "backup_consistent": not os.path.isfile(backup) or filecmp.cmp(backup, consts, shallow=False),
     "no_cred_file_staged": staged == "0",
+    # the swap leaves creds in a tracked file; the local hook refuses any commit that includes it (install-guard)
+    "commit_guard_hook": os.access(hook, os.X_OK) and "vera-session commit guard" in open(hook, errors="replace").read()
+        if hook and os.path.isfile(hook) else False,
 }
 print("preflight-session: " + " ".join(f"{k}={v}" for k, v in checks.items()))
 bad = [k for k, v in checks.items() if not v]
 if bad:
     print("REFUSE: " + ", ".join(bad)
           + (" (backup differs from consts: a swap is still in place or the backup is stale - run status, resolve by hand)"
-             if "backup_consistent" in bad else "")); sys.exit(1)
+             if "backup_consistent" in bad else "")
+          + (" (run: vera-session.sh install-guard)" if "commit_guard_hook" in bad else "")); sys.exit(1)
 PY
 }
 
@@ -177,7 +203,7 @@ print(f"swapped row {idx} (tenant_idx={row['tenant_idx']} user_idx={row['user_id
 PY
 }
 
-set_token2() { # set_token2 <row idx>: VeraUserToken2 from that row; same tenant as the consts, other token
+set_token2() { # set_token2 <row idx>: VeraUserToken2 from that row; same VERA tenant creds as the consts, other token
   python3 -I - "$CREDS" "$CONSTS" "$BACKUP" "$1" <<'PY' || die "set-token2 refused for row $1"
 import csv, os, re, sys
 creds, path, backup, idx2 = sys.argv[1:5]
@@ -193,14 +219,14 @@ for const, column in mapping.items():
     if len(found) != 1: sys.exit(f"REFUSE: {const}: expected exactly one declaration")
     cur[column] = found[0][1].strip()
 rows = list(csv.DictReader(open(creds, newline="")))
-tenants = {r["tenant_idx"] for r in rows if all((r[c] or "").strip() == v for c, v in cur.items())}
-if len(tenants) != 1:
-    sys.exit(f"REFUSE: the consts match {len(tenants)} creds.csv tenants, need exactly 1: swap a row first")
-tenant = tenants.pop()
+# Same VERA tenant = same 5 tenant-level values. Two BPP tenants can share one VERA account, so tenant_idx is not used.
+if not any(all((r[c] or "").strip() == v for c, v in cur.items()) for r in rows):
+    sys.exit("REFUSE: the consts match no creds.csv row: swap a row first")
+tenant_cols = [c for c in cur if c != "vera_user_token"]
 row = next((r for r in rows if r["idx"] == idx2), None)
 if row is None: sys.exit(f"REFUSE: row {idx2} not found")
-if row["tenant_idx"] != tenant:
-    sys.exit(f"REFUSE: row {idx2} is tenant_idx={row['tenant_idx']}, the consts hold tenant_idx={tenant}")
+if any((row[c] or "").strip() != cur[c] for c in tenant_cols):
+    sys.exit(f"REFUSE: row {idx2} (tenant_idx={row['tenant_idx']}) has other VERA tenant creds than the consts")
 token = (row["vera_user_token"] or "").strip()
 if not token: sys.exit(f"REFUSE: row {idx2} has an empty vera_user_token")
 if token == cur["vera_user_token"]:
@@ -633,6 +659,13 @@ JSON
            -c core.hooksPath=/dev/null commit -q -m selftest; }; then
     echo "FAIL sandbox git repo"; echo "selftest: FAIL"; return 1
   fi
+  ST_LAST=guard; st_run "$ST_LAST" install-guard;          st_check "install-guard writes the commit guard" st_ok "commit guard installed"
+  echo "// staged canary" >>"$consts"; git -C "$m" add -- "$consts"
+  if git -C "$m" -c user.name=selftest -c user.email=selftest@example.invalid -c commit.gpgsign=false commit -q -m leak >/dev/null 2>&1; then
+    echo "FAIL commit guard let a staged VeraDebugTestConsts.cs through"; echo "selftest: FAIL"; return 1
+  fi
+  echo "PASS commit guard refuses a commit with VeraDebugTestConsts.cs staged"
+  git -C "$m" restore --staged -- "$consts" && git -C "$m" checkout -q -- "$consts"
 
   # dummy creds.csv: column names of vera-tenant-creds.sql; T1 rows 1+2 own tokens, row 3 empty token; T2 rows 4+5 share one
   python3 -I - "$sb/audit/creds.csv" "$sb/canaries.txt" "$sb/ids.env" <<'PY'
@@ -641,8 +674,10 @@ out, can, ids = sys.argv[1:4]
 TENANT = ("vera_username", "vera_password", "vera_api_key", "vera_client_secret", "vera_client_id")
 def c(col): return f"CANARY-{col}-{secrets.token_hex(8)}"
 t = {n: {"tenant_id": str(uuid.uuid4()), "tenant_name": f"Selftest Tenant {n}", **{k: c(k) for k in TENANT}} for n in (1, 2)}
-shared = c("vera_user_token")
-spec = [(1, 1, c("vera_user_token")), (1, 2, c("vera_user_token")), (1, 3, ""), (2, 1, shared), (2, 2, shared)]
+t[3] = {**t[1], "tenant_id": str(uuid.uuid4()), "tenant_name": "Selftest Tenant 3"}   # 2nd BPP tenant, same VERA account as T1
+shared, tok1 = c("vera_user_token"), c("vera_user_token")
+spec = [(1, 1, tok1), (1, 2, c("vera_user_token")), (1, 3, ""), (2, 1, shared), (2, 2, shared),
+        (3, 1, tok1), (3, 2, c("vera_user_token"))]
 hdr = ["idx", "tenant_idx", "user_idx", "tenant_id", "tenant_name", "go_user_id", *TENANT, "vera_user_token"]
 rows = [{"idx": str(i), "tenant_idx": str(tn), "user_idx": str(un), "go_user_id": str(uuid.uuid4()),
          "vera_user_token": tok, **t[tn]} for i, (tn, un, tok) in enumerate(spec, 1)]
@@ -665,11 +700,11 @@ PY
   st_check "status before swap: no row, token2 empty, no backup" eval \
     'st_has status-0 "consts: no creds.csv row" && st_has status-0 "VeraUserToken2 empty" && st_has status-0 "backup: none"'
   ST_LAST=t2-noswap; st_run "$ST_LAST" set-token2 1
-  st_check "set-token2 refused while no row is swapped" st_refused "need exactly 1"
+  st_check "set-token2 refused while no row is swapped" st_refused "match no creds.csv row"
 
   ST_LAST=swap-2; st_run "$ST_LAST" swap 2;                st_check "swap row 2" st_ok "swapped row 2"
   ST_LAST=status-1; st_run "$ST_LAST" status;              st_check "status after swap names row 2" st_ok "consts: row idx=2 "
-  ST_LAST=t2-other; st_run "$ST_LAST" set-token2 4;        st_check "set-token2 refuses another tenant" st_refused "tenant_idx=2, the consts hold tenant_idx=1"
+  ST_LAST=t2-other; st_run "$ST_LAST" set-token2 4;        st_check "set-token2 refuses another tenant" st_refused "other VERA tenant creds than the consts"
   ST_LAST=t2-empty; st_run "$ST_LAST" set-token2 3;        st_check "set-token2 refuses an empty token" st_refused "empty vera_user_token"
   ST_LAST=t2-same; st_run "$ST_LAST" set-token2 2;         st_check "set-token2 refuses the consts' own token" st_refused "same VERA user token"
   ST_LAST=t2-ok; st_run "$ST_LAST" set-token2 1;           st_check "set-token2 row 1" st_ok "set VeraUserToken2 from row 1"
@@ -695,8 +730,13 @@ PY
   st_check "swap -> set-token2 -> restore round-trips byte for byte" cmp -s "$consts" "$sb/consts.pristine"
   ST_LAST=status-4; st_run "$ST_LAST" status
   st_check "status after restore: consts == backup, stale bin/ incl. old token2 flagged" eval \
-    'st_has status-4 "consts == backup" && st_has status-4 "embed creds.csv row(s) 2 - NOT the current consts" && st_has status-4 "VeraUserToken of creds.csv row(s) 1 - NOT in the current consts"'
+    'st_has status-4 "consts == backup" && st_has status-4 "embed creds.csv row(s) 2 - NOT the current consts" && st_has status-4 "VeraUserToken of creds.csv row(s) 1,6 - NOT in the current consts"'
 
+  # real case: the swapped row's creds also belong to another BPP tenant (rows 1 and 6), token2 from the same VERA account
+  ST_LAST=swap-1; st_run "$ST_LAST" swap 1;                st_check "swap row 1 (VERA account shared by 2 BPP tenants)" st_ok "swapped row 1"
+  ST_LAST=t2-shared-acct; st_run "$ST_LAST" set-token2 2;  st_check "set-token2 accepts a row of the same VERA account" st_ok "set VeraUserToken2 from row 2"
+  ST_LAST=t2-other-bpp; st_run "$ST_LAST" set-token2 7;    st_check "set-token2 accepts the same VERA account under another BPP tenant" st_ok "set VeraUserToken2 from row 7"
+  ST_LAST=restore-1b; st_run "$ST_LAST" restore;           st_check "restore after the shared-account case" cmp -s "$consts" "$sb/consts.pristine"
   ST_LAST=swap-4; st_run "$ST_LAST" swap 4;                st_check "swap row 4" st_ok "swapped row 4"
   ST_LAST=t2-shared; st_run "$ST_LAST" set-token2 5;       st_check "set-token2 refuses a row sharing the token" st_refused "same VERA user token"
   ST_LAST=restore-2; st_run "$ST_LAST" restore;            st_check "restore after swap 4" cmp -s "$consts" "$sb/consts.pristine"
@@ -778,6 +818,7 @@ esac
 cd "$MAIN" || die "main checkout missing"
 case "${1:-}" in
   preflight) preflight_session ;;
+  install-guard) install_guard ;;
   use) [[ -n "${2:-}" ]] || die "use <sel> [paths]"; use_session "$2" "$PATHS_FILE" ;;
   swap) [[ -n "${2:-}" ]] || die "swap <sel>"; preflight_session || exit 1; idx=$(sel_idx "$2") || exit 1
     swap "$idx" && echo "NOTE: creds stay swapped until 'restore' (then build once: bin/ embeds the consts)" ;;

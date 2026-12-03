@@ -42,7 +42,9 @@ creds). Also `bpp-start-local-stack` (Postgres, Redis). Fleet-wide catalog runs:
 0. `bash $S selftest` must end with `selftest: PASS` before any command that touches real creds (`use`, `test`,
    `swap`, `set-token2`). It runs swap, set-token2, restore, leak-check and the filter guard in a temp sandbox with
    dummy canary creds and checks no canary reaches any output; it never reads the real creds.csv, consts or backup.
-   `FAIL` -> stop, tell the user.
+   `FAIL` -> stop, tell the user. Preflight also needs `commit_guard_hook=True`: `bash $S install-guard` once per
+   clone writes a local pre-commit hook (never committed) that refuses any commit including the consts,
+   `appsettings.local.json` or the WAF file, because swapped PROD creds sit in a tracked file during a run.
 1. `bash $S resolve <sel>`: confirm the row (idx, tenant name, go_user_id) with what the task needs.
 2. `bash $S poll --dry-run <paths>`: every line must say `ALLOW` (no network).
 3. `bash $S preflight`: every flag must be `True`. Start the local stack. Show the user the preflight line, the
@@ -68,8 +70,9 @@ first: for connectivity run `test <sel> FullyQualifiedName~Phase1_Smoke` separat
 
 `--token2 <sel2>` / `set-token2 <sel2>` put row `<sel2>`'s token into `VeraDebugTestConsts.VeraUserToken2`. Only for
 Phase12 `CustomerSearch_ReturnsSameBookForEveryGoUserOfTenant`, which needs 2 GoUsers of one tenant with 2
-**different** tokens (e.g. our own g&o brokernet tenant; O3's brokers share one token, so it is refused). It refuses
-another tenant, an empty or the same token, consts without a `VeraUserToken2` line (pull vera development first) and a
+**different** tokens (e.g. our own g&o brokernet tenant, rows 1 + 4; O3's brokers share one token, so it is refused).
+"Same VERA tenant" = the same 5 tenant-level values (user, password, key, secret, client id), not the same
+`tenant_idx`: two BPP tenants can share one VERA account (g&o and MyVers do). It refuses other VERA tenant creds, an empty or the same token, consts without a `VeraUserToken2` line (pull vera development first) and a
 backup whose `VeraUserToken2` is not empty. `status` shows the `VeraUserToken2` state by row idx only. Plain
 `set-token2` does NOT restore itself: follow it with `restore` and a build.
 
