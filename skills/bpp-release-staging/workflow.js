@@ -143,6 +143,7 @@ let ctx = {
   mode: MODE, runId: RUN_ID, ack: ACK, previous: null, package: null, shared_sha: null,
   pending_dev: [], pending_staging: [], docana_sha: null, docana_pending_dev: [], docana_pending_staging: [], heads: [], staging_heads: [], mrs: [], duo: [], ui_configs_sql: '', stella_sql: '',
   applied: [], promote_preview: '', sql_candidates: [], skill_update: '',
+  docana_skip: false, docana_new_vs_staging: [],
   baseline: null, pre_move_sha: null, health_exceptions: HEALTH_EXCEPTIONS, excepted_findings: [],
 }
 function ctxText() {
@@ -317,7 +318,7 @@ const R = {
 - Skills this run uses: bpp-release-staging, bpp-pull-all-dev, bpp-bump-shared-version, bpp-checkout-shared-at-stage, bpp-promote-dev-to-staging, bpp-migration-guide-audit, bpp-project-index, bpp-go-health, bpp-cleanup-merged-worktrees.
 - Halt when the install would overwrite a local skill file that has edits the mirror does not have (that would destroy unsynced work).`,
   preflight: `- glab auth + Maintainer rights (staging merge/push = Maintainers) in every repo that may be promoted, dotnet, psql, jq, timeout or gtimeout.
-- DB secrets readable without a popup, with a timeout, for both databases: run-stage-sql.sh --readonly <development|staging> --check and run-stage-sql.sh --readonly --db document-analysis <development|staging> --check. Exit 3 = entry missing, 4 = env file mode/owner wrong, 5 = Keychain timeout/denied/locked: each is a preflight blocker (halt naming the cause), never a hang.
+- DB secrets readable without a popup, with a timeout, for both databases: run-stage-sql.sh --readonly <development|staging> --check and run-stage-sql.sh --readonly --db document-analysis <development|staging> --check. Exit 3 = entry missing, 4 = env file mode/owner wrong, 5 = Keychain timeout/denied/locked: each is a preflight blocker (halt naming the cause), never a hang. One exception: exit 3 on a document analysis check (its entry is missing) is a warning, not a halt: return docana_secrets_missing: true; the run then skips the document analysis DB on development and staging (docana_skip) and reports it. Exit 4 or 5 on a document analysis check still halts.
 - Disk: at least 10 GB free in $HOME.
 - No other release run holds the lock file (state.sh lock exit 7 -> halt).
 - Health + deploy baseline, before any write: release repos = every active repo with a staging branch whose development head differs from its staging head, plus every repo with an open Development -> Staging MR. For each: its Traefik hosts (health-map.sh hosts) and its latest staging deploy job (newest job named like deploy across the last 5 staging pipelines, retried jobs included). Gatus staging statuses via bpp-go-health (health.sh json) mapped with health-map.sh map.
@@ -332,6 +333,7 @@ const R = {
 - Halt if a DB already has a migration id that the checked-out bpp-shared commit does not contain (DB ahead of the package).
 - Record each repo's development head; the merge phase merges with sha=<recorded head> so GitLab refuses an MR that moved.
 - Document analysis has its own database and its own EF migrations (bpp-document-analysis, ${DOCANA_MIG}); bpp-shared's migrations never touch it. List the migrations its dev and staging DBs lack against the recorded development head of bpp-document-analysis (its __EFMigrationsHistory has snake_case columns: migration_id). Halt if one of these DBs has a migration id that commit does not contain.
+- docana_skip (run context; its DB secrets are missing): its DBs are not read. Instead docana_new_vs_staging = migration ids at docana_sha that are not at the recorded staging head of bpp-document-analysis (git only). Non-empty -> the workflow halts (staging would get code whose migrations cannot be applied). docana_pending_dev / docana_pending_staging stay [].
 - The critics' old-code check covers the document analysis migrations too: they also run before the merge.
 - Open rollout order notes: rollout_notes must list every paragraph of CLAUDE.md at shared_sha (git show <shared_sha>:CLAUDE.md) that starts with "**Open rollout order", with all migration ids it names. A pending migration named in such a note halts the run unless args.ack names every such id; the workflow checks this from rollout_notes, so block only when rollout_notes is incomplete or read from another commit.`,
   local: `- migrate-stage.sh local from that bpp-shared state. Halt on failure.
@@ -340,7 +342,8 @@ const R = {
   dev: `- migrate-stage.sh development. Halt on failure.
 - bpp-shared HEAD must still be the phase 3 commit; else halt.
 - Afterwards every migration listed as pending for development must be in its __EFMigrationsHistory (read-only check); else halt.
-- Then migrate-stage.sh development --db document-analysis from a worktree of bpp-document-analysis at its phase 3 commit; afterwards every id in docana_pending_dev must be in that DB's __EFMigrationsHistory; else halt. Its running dev containers cache enum labels and columns (Npgsql) until they are redeployed: report whether migrations were applied.
+- docana_skip (run context): no document analysis step on development (no secret); report it as skipped.
+- Otherwise: migrate-stage.sh development --db document-analysis from a worktree of bpp-document-analysis at its phase 3 commit; afterwards every id in docana_pending_dev must be in that DB's __EFMigrationsHistory; else halt. Its running dev containers cache enum labels and columns (Npgsql) until they are redeployed: report whether migrations were applied.
 - Then the new bpp-backend StageSql files whose "-- stages:" header lists development (added between the recorded bpp-backend staging and development heads): pre-deploy first, then post-deploy (the dev code is already deployed), each via run-stage-sql.sh development. Files recorded as applied on development (state.sh has-sql) are skipped. Halt on failure.`,
   bump: `- bpp-bump-shared-version to exactly the package from phase 3 (halt if a newer one appeared).
 - Runs after the dev migration on purpose: the bump commits redeploy every .NET consumer on dev, so they restart with the new schema.
@@ -367,7 +370,8 @@ const R = {
 - Confirmed critical or unclear -> block (halt + Henry ping; the Bypass needs a human).`,
   stagingMigrate: `- migrate-stage.sh staging, then the new *.pre-deploy.sql files for staging via run-stage-sql.sh staging. Halt on failure.
 - bpp-shared HEAD must still be the phase 3 commit, and the staging pending list must be unchanged since phase 3 (a new shared pin or migration since phase 3 -> halt; the next run starts again at phase 0 and re-checks every phase).
-- Then migrate-stage.sh staging --db document-analysis from a worktree of bpp-document-analysis at its recorded development head (the commit its promotion MR merges). The migration ids at that commit must equal the ones at the phase 3 commit, and its staging pending list must be unchanged since phase 3; else halt. Afterwards every pending id must be in that DB's __EFMigrationsHistory; else halt. No SQL file runs against the document analysis DB.
+- docana_skip (run context): no document analysis step on staging (no secret); report it as skipped.
+- Otherwise: migrate-stage.sh staging --db document-analysis from a worktree of bpp-document-analysis at its recorded development head (the commit its promotion MR merges). The migration ids at that commit must equal the ones at the phase 3 commit, and its staging pending list must be unchanged since phase 3; else halt. Afterwards every pending id must be in that DB's __EFMigrationsHistory; else halt. No SQL file runs against the document analysis DB.
 - StageSql convention: only bpp-backend's StageSql/*.pre-deploy.sql added between staging and the recorded development head, whose "-- stages:" header lists staging; plain SQL, no BEGIN/COMMIT, "-- idempotent: yes". A file whose stages header omits staging, a post-deploy file, or a file outside bpp-backend must not run here. Files recorded as applied on staging (state.sh has-sql) are skipped.`,
   merge: `- Merge all staging promotion MRs with sha=<head recorded> and should_remove_source_branch=false, then verify development still exists in each repo.
 - A refused merge (MR moved) -> halt; say exactly which MRs are already merged.
@@ -441,7 +445,7 @@ Then verify the installed files match the mirror (diff) and list them in evidenc
   const pf = await gate(1, `1. ${STATE} lock ${RUN_ID} (the stateRules above already say this; exit 7 -> lock_lost).
 2. Tools: glab auth status; dotnet --version; psql --version; jq --version; command -v timeout || command -v gtimeout.
 3. Maintainer rights: for each repo in $HOME/.claude/bpp-fleet/manifest.tsv (state=active) that has a staging branch, check the glab user's access_level >= 40 (glab api user, then glab api projects/<id>/members/all/<user id>). List repos without it.
-4. DB secrets, four checks: bash ${LIB}/run-stage-sql.sh --readonly development --check and the same for staging; then bash ${LIB}/run-stage-sql.sh --readonly --db document-analysis development --check and the same for staging. Report each exit code; map 3/4/5 to its cause (missing entry, env file mode/owner, Keychain timeout/denied/locked).
+4. DB secrets, four checks: bash ${LIB}/run-stage-sql.sh --readonly development --check and the same for staging; then bash ${LIB}/run-stage-sql.sh --readonly --db document-analysis development --check and the same for staging. Report each exit code; map 3/4/5 to its cause (missing entry, env file mode/owner, Keychain timeout/denied/locked). Exit 3 on a document analysis check only: not a halt; return docana_secrets_missing: true and name the missing entry in summary.
 5. Disk: df -h "$HOME".
 6. Previous state: ${STATE} get (exit 3 = none). If a previous run is "halted": put its halt_reason and applied list in previous_halt/previous_applied (read-only here; step 8 archives it).${ACK ? ` The user acknowledged it with: "${ACK}".` : ' If its halt_reason needs a human decision (Keychain, Duo finding, unsafe migration, unclear SQL, refused merge with partial merges) and no ack was given (args.ack), halt and say so.'} If status is "running" with another run_id, report it (its lock is stale or the lock check would have refused).
 7. Health + deploy baseline (read-only; mkdir -p ${BDIR}). It comes before any local write, so a blocker halts the run before state.json is touched:
@@ -461,8 +465,13 @@ A rerun after a halt starts again at phase 0 and re-checks every phase; there is
       release_blockers: { type: 'array', items: { type: 'string' } },
       excepted_findings: { type: 'array', items: { type: 'string' }, description: 'health or deploy findings of repos in args.healthExceptions: reported, never a halt' },
       skipped_mrs: { type: 'array', items: { type: 'string' } },
+      docana_secrets_missing: { type: 'boolean', description: 'true when a document analysis DB check exited 3 (entry missing): a warning, not a halt' },
     },
   })
+  if (pf.docana_secrets_missing) {
+    ctx.docana_skip = true
+    log('Preflight: WARNING document analysis DB secrets missing; its DBs on development and staging are skipped this run')
+  }
   if (pf.previous_halt) ctx.previous = { halt: pf.previous_halt, applied: pf.previous_applied || [] }
   if (pf.release_blockers && pf.release_blockers.length) throw new Halt('Preflight', `release repo unhealthy or its staging deploy failed (before any write): ${pf.release_blockers.join(' | ')}`)
   ctx.baseline = pf.baseline || null
@@ -488,8 +497,9 @@ A rerun after a halt starts again at phase 0 and re-checks every phase; there is
 6. For each pending migration put its file path (the .cs with Up()) in evidence, so critics can read it.
 7. Heads: for every active repo in $HOME/.claude/bpp-fleet/manifest.tsv with a staging branch, git ls-remote origin refs/heads/development -> heads [{repo, sha}], and refs/heads/staging -> staging_heads [{repo, sha}] (the base of this release).
 8. Document analysis DB (its own database and migrations; bpp-shared's do not apply to it): docana_sha = the development head of bpp-document-analysis from step 7 (not in the manifest -> git -C ${DOCANA} ls-remote origin refs/heads/development; no such repo or branch -> halt). In ${DOCANA}: git fetch origin, then list the migration ids at that commit: git ls-tree --name-only <docana_sha>:${DOCANA_MIG} (the <timestamp>_<Name>.cs files, without .Designer.cs and the ModelSnapshot).
-9. Applied there: bash ${LIB}/run-stage-sql.sh --readonly --db document-analysis development ${DOCANA_HISTORY} and the same for staging (snake_case column, unlike the bpp DB).
-10. docana_pending_dev / docana_pending_staging = ids at docana_sha missing in that DB. Halt if a DB has an id the commit lacks. For each pending migration put "git -C ${DOCANA} show <docana_sha>:<path of the .cs with Up()>" in evidence, so critics can read it.
+${ctx.docana_skip ? `9. docana_skip: its DB secrets are missing, so do not query its DBs. Return docana_pending_dev = [] and docana_pending_staging = [].
+10. docana_new_vs_staging = the migration ids at docana_sha that are missing at the recorded staging head of bpp-document-analysis (git ls-tree --name-only <staging head>:${DOCANA_MIG}). Show both listings in evidence.` : `9. Applied there: bash ${LIB}/run-stage-sql.sh --readonly --db document-analysis development ${DOCANA_HISTORY} and the same for staging (snake_case column, unlike the bpp DB).
+10. docana_pending_dev / docana_pending_staging = ids at docana_sha missing in that DB. Halt if a DB has an id the commit lacks. For each pending migration put "git -C ${DOCANA} show <docana_sha>:<path of the .cs with Up()>" in evidence, so critics can read it.`}
 11. Rollout notes: git -C ${SHARED} show <shared_sha>:CLAUDE.md (the file at that commit, not another working tree). Each paragraph that starts with "**Open rollout order" is one note: return them all in rollout_notes as {title: its bold lead, ids: every migration id it names (pattern <14 digits>_<Name>), text: the whole paragraph}; none -> []. Do not halt for these notes yourself; the workflow compares them with the pending lists and args.ack.
 ${DRY ? '' : `12. ${STATE} set-package <version>, then ${STATE} set-heads '<JSON object {"<repo>": "<development sha>", ...}>' built from heads, then ${STATE} add-applied "phase 3: bpp-shared checked out at <sha> (package <version>)".`}`, R.shared, {
     critics: 3,
@@ -500,6 +510,7 @@ ${DRY ? '' : `12. ${STATE} set-package <version>, then ${STATE} set-heads '<JSON
       docana_sha: { type: 'string', description: 'development head of bpp-document-analysis the document analysis migrations are listed from' },
       docana_pending_dev: { type: 'array', items: { type: 'string' } },
       docana_pending_staging: { type: 'array', items: { type: 'string' } },
+      docana_new_vs_staging: { type: 'array', items: { type: 'string' }, description: 'only with docana_skip: migration ids at docana_sha missing at the staging head of bpp-document-analysis' },
       heads: HEADS,
       staging_heads: HEADS,
       rollout_notes: {
@@ -521,6 +532,13 @@ ${DRY ? '' : `12. ${STATE} set-package <version>, then ${STATE} set-heads '<JSON
   ctx.staging_heads = ss.staging_heads || []
   if (!ctx.package || !ctx.shared_sha || !ctx.heads.length || !ctx.staging_heads.length) throw new Halt('Shared state', 'package, shared sha, development heads or staging heads missing from the result')
   if (!ctx.docana_sha) throw new Halt('Shared state', 'development head of bpp-document-analysis (docana_sha) missing from the result')
+  if (ctx.docana_skip) {
+    if (!Array.isArray(ss.docana_new_vs_staging)) throw new Halt('Shared state', 'docana_skip: docana_new_vs_staging missing from the result')
+    ctx.docana_new_vs_staging = ss.docana_new_vs_staging
+    ctx.docana_pending_dev = []
+    ctx.docana_pending_staging = []
+    if (ctx.docana_new_vs_staging.length) throw new Halt('Shared state', `document analysis DB secrets are missing, but bpp-document-analysis development has migrations staging lacks: ${ctx.docana_new_vs_staging.join(', ')}. Add BPP_DB_DOCUMENT_ANALYSIS_DEVELOPMENT/_STAGING to the secret store and rerun`)
+  }
   if (!Array.isArray(ss.rollout_notes)) throw new Halt('Shared state', 'rollout_notes missing from the result')
   const rollout = rolloutHalt(ss.rollout_notes, ctx.pending_dev, ctx.pending_staging, ACK)
   if (rollout) throw new Halt('Shared state', rollout)
@@ -536,8 +554,8 @@ Report the exit code and the last 30 output lines. Then ${DOCANA_WT_REMOVE}.${dr
   phase('Dev migrate')
   await gate(5, `1. Check git -C ${SHARED} rev-parse HEAD equals ${ctx.shared_sha}. Then: bash ${LIB}/migrate-stage.sh development
 Report the exit code and the last 30 output lines. Then verify with run-stage-sql.sh --readonly development --query on __EFMigrationsHistory that every id in pending_dev is applied.
-2. Document analysis: ${docanaWorktree(ctx.docana_sha)}. Then: bash ${LIB}/migrate-stage.sh development --db document-analysis --repo-dir "${DOCANA_WT}"
-Report the exit code and the last 30 output lines. Exit 0 alone is no proof that the development DB was the target: verify with bash ${LIB}/run-stage-sql.sh --readonly --db document-analysis development ${DOCANA_HISTORY} that every id in docana_pending_dev (${JSON.stringify(ctx.docana_pending_dev)}) is applied. Then ${DOCANA_WT_REMOVE}. Say in the summary whether document analysis migrations were applied on development.
+2. ${ctx.docana_skip ? 'Document analysis: SKIPPED (docana_skip, its DB secrets are missing). Run nothing for it; say "document analysis DB on development skipped: secret missing" in the summary.' : `Document analysis: ${docanaWorktree(ctx.docana_sha)}. Then: bash ${LIB}/migrate-stage.sh development --db document-analysis --repo-dir "${DOCANA_WT}"
+Report the exit code and the last 30 output lines. Exit 0 alone is no proof that the development DB was the target: verify with bash ${LIB}/run-stage-sql.sh --readonly --db document-analysis development ${DOCANA_HISTORY} that every id in docana_pending_dev (${JSON.stringify(ctx.docana_pending_dev)}) is applied. Then ${DOCANA_WT_REMOVE}. Say in the summary whether document analysis migrations were applied on development.`}
 3. Development StageSql (bpp DB only): in ${BACKEND}: git fetch origin; bash ${LIB}/find-stage-sql.sh --repo ${BACKEND} --from <recorded bpp-backend staging head> --to <recorded bpp-backend development head> --stage development. Take only entries with source=convention (their stages header lists development). Run all pre-deploy ones first, then all post-deploy ones (the dev code is already deployed): show each file's content in evidence, then bash ${LIB}/run-stage-sql.sh development <sql_file>. Any failure -> halt. Remove the temp dir find-stage-sql.sh made.
 ${sqlId('development')}${dryNote('migrate-stage.sh development (either database), the git worktree commands or any run-stage-sql.sh write (read-only queries and find-stage-sql.sh still run)')}`, R.dev, { critics: 2 })
 
@@ -615,8 +633,9 @@ Read-only: no MR changes, no push. Default to block: true when unsure. Return bl
   await gate(10, `1. Check git -C ${SHARED} rev-parse HEAD equals ${ctx.shared_sha}.
 2. Re-list pending staging migrations (bash ${LIB}/run-stage-sql.sh --readonly staging --query 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY 1' vs the checkout). It must equal ${JSON.stringify(ctx.pending_staging)}; else halt.
 3. bash ${LIB}/migrate-stage.sh staging  - report exit code and last 30 lines; verify every pending id is now applied (read-only query).
-4. Document analysis: head = the recorded development head of bpp-document-analysis (run context heads; the commit its promotion MR merges). In ${DOCANA}: git fetch origin; the migration ids at head (git ls-tree --name-only <head>:${DOCANA_MIG}) must equal the ones at ${ctx.docana_sha}; else halt. Re-list its pending staging migrations (bash ${LIB}/run-stage-sql.sh --readonly --db document-analysis staging ${DOCANA_HISTORY} vs that list). It must equal ${JSON.stringify(ctx.docana_pending_staging)}; else halt.
-5. ${docanaWorktree('<head>')}. Then: bash ${LIB}/migrate-stage.sh staging --db document-analysis --repo-dir "${DOCANA_WT}"  - report exit code and last 30 lines. Exit 0 alone is no proof that the staging DB was the target: verify with bash ${LIB}/run-stage-sql.sh --readonly --db document-analysis staging ${DOCANA_HISTORY} that every pending id is now applied there; else halt. Then ${DOCANA_WT_REMOVE}.
+${ctx.docana_skip ? `4. Document analysis: SKIPPED (docana_skip, its DB secrets are missing). Only check with git that the recorded development head of bpp-document-analysis has no migration id missing at its recorded staging head (git ls-tree --name-only <head>:${DOCANA_MIG} vs <staging head>); any -> halt. Say "document analysis DB on staging skipped: secret missing" in the summary.
+5. (skipped)` : `4. Document analysis: head = the recorded development head of bpp-document-analysis (run context heads; the commit its promotion MR merges). In ${DOCANA}: git fetch origin; the migration ids at head (git ls-tree --name-only <head>:${DOCANA_MIG}) must equal the ones at ${ctx.docana_sha}; else halt. Re-list its pending staging migrations (bash ${LIB}/run-stage-sql.sh --readonly --db document-analysis staging ${DOCANA_HISTORY} vs that list). It must equal ${JSON.stringify(ctx.docana_pending_staging)}; else halt.
+5. ${docanaWorktree('<head>')}. Then: bash ${LIB}/migrate-stage.sh staging --db document-analysis --repo-dir "${DOCANA_WT}"  - report exit code and last 30 lines. Exit 0 alone is no proof that the staging DB was the target: verify with bash ${LIB}/run-stage-sql.sh --readonly --db document-analysis staging ${DOCANA_HISTORY} that every pending id is now applied there; else halt. Then ${DOCANA_WT_REMOVE}.`}
 6. Pre-deploy SQL, bpp-backend only, bpp DB only: in ${BACKEND}: git fetch origin; bash ${LIB}/find-stage-sql.sh --repo ${BACKEND} --from <recorded bpp-backend staging head> --to <recorded bpp-backend development head> --stage staging. Take only entries with source=convention and timing=pre-deploy. Show each file's content in evidence, then run each: bash ${LIB}/run-stage-sql.sh staging <sql_file>. Any failure -> halt. Remove the temp dir find-stage-sql.sh made. StageSql files of other repos do not run here; phase 13 hands them to the critics.
 ${sqlId('staging')}${dryNote('migrate-stage.sh staging (either database), the git worktree commands or any run-stage-sql.sh write (read-only --readonly queries and find-stage-sql.sh still run)')}`, R.stagingMigrate, { critics: 3 })
 
@@ -690,13 +709,13 @@ ${sqlId('staging')}${dryNote('any of them')}`, R.manual, { label: 'Manual SQL (f
 - released: every promotion MR (url) and the versions (BPP.Shared.NET ${ctx.package}, UI versions from phase 7)
 - go-stella app version that now needs submitting/unlocking in App Store + Play Store (read projects/bpp-stella-app/package.json on bpp-stella-ui staging)
 - the stella ui_configs statement to run after the store release: ${ctx.stella_sql || '(take it from the run context ui_configs_sql)'}
-- what ran on the DBs (run context applied)${DRY ? '\n- mark it clearly as a DRY RUN: nothing was written' : ''}
+- what ran on the DBs (run context applied)${ctx.docana_skip ? '\n- WARNING line: "document analysis DB skipped on development and staging: secret missing in the secret store (no new migrations in this release)"' : ''}${DRY ? '\n- mark it clearly as a DRY RUN: nothing was written' : ''}
 Then: ${PING} info "bpp-release-staging ${DRY ? '[dry-run] ' : ''}${RUN_ID} released to staging" "${SDIR}/ping-${RUN_ID}.txt"
 Return ping = the output verbatim.`, R.ping, { critics: 2, extra: { ping: { type: 'string' } } })
 
   // 15. Report
   phase('Report')
-  const rp = await gate(16, `${HEALTH_EXCEPTIONS.length ? `This run had health exceptions for ${JSON.stringify(HEALTH_EXCEPTIONS)}: start the report with a section "Health exceptions (temporary)" that names the repos and lists every line of the run context excepted_findings word for word (or "no finding in this run"), and add "remove the health exception once the repo is healthy on staging" to the open TODOs.\n` : ''}Write the final report: phases passed, MRs merged, DB changes on development and staging for both databases (bpp and document analysis), SQL run, ui_configs, open TODOs (store release, stella ui_configs; and, when document analysis migrations were applied on development but bpp-document-analysis got no new development commit in this run, "recreate the BPP.DocumentAnalysis.App containers on development"), and the phase 0 result as one line, word for word: ${ctx.skill_update}. ${DRY ? 'DRY RUN: do not run state.sh done; list every WOULD RUN command from the run context instead.' : `Then: ${STATE} done and show ${STATE} get.`}`, R.report, { critics: 2 })
+  const rp = await gate(16, `${HEALTH_EXCEPTIONS.length ? `This run had health exceptions for ${JSON.stringify(HEALTH_EXCEPTIONS)}: start the report with a section "Health exceptions (temporary)" that names the repos and lists every line of the run context excepted_findings word for word (or "no finding in this run"), and add "remove the health exception once the repo is healthy on staging" to the open TODOs.\n` : ''}Write the final report: phases passed, MRs merged, DB changes on development and staging for both databases (bpp and document analysis), SQL run, ui_configs, open TODOs (store release, stella ui_configs; and, when document analysis migrations were applied on development but bpp-document-analysis got no new development commit in this run, "recreate the BPP.DocumentAnalysis.App containers on development"), and the phase 0 result as one line, word for word: ${ctx.skill_update}.${ctx.docana_skip ? ' Add the open TODO "add the document analysis DB secrets (BPP_DB_DOCUMENT_ANALYSIS_DEVELOPMENT/_STAGING) - its DBs were skipped this run".' : ''} ${DRY ? 'DRY RUN: do not run state.sh done; list every WOULD RUN command from the run context instead.' : `Then: ${STATE} done and show ${STATE} get.`}`, R.report, { critics: 2 })
 
   // 16. Cleanup
   phase('Cleanup')

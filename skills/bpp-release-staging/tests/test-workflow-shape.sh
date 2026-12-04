@@ -109,6 +109,8 @@ const agent = async (p, o) => {
     skill_update: process.env.STUB_SKILL_UPDATE || 'on',
     release_blockers: (o.label === 'Preflight: worker' && process.env.STUB_BLOCKERS) ? [process.env.STUB_BLOCKERS] : [],
     excepted_findings: ((o.label === 'Preflight: worker' || o.label === 'Watch deploy: worker') && process.env.STUB_EXCEPTED) ? [process.env.STUB_EXCEPTED] : [],
+    docana_secrets_missing: o.label === 'Preflight: worker' && !!process.env.STUB_DOCANA_MISSING,
+    docana_new_vs_staging: process.env.STUB_DOCANA_NEW ? JSON.parse(process.env.STUB_DOCANA_NEW) : [],
     ...((o.label === 'Wait green: worker' && process.env.STUB_WAIT_HEAD) ? { heads: [{ repo: 'r', sha: process.env.STUB_WAIT_HEAD }] } : {}) }
 }
 const parallel = async fns => Promise.all(fns.map(f => f()))
@@ -257,6 +259,30 @@ EOF
     [ -f "$O/Skill_update_diff_worker" ] && f=yes || f=no
     assert_eq no "$f" "healthExceptions $bad: no agent starts"
   done
+
+  # document analysis secrets missing (Preflight exit 3): warning, its DBs are skipped, the report says so
+  for mode in run dry-run; do
+    O="$T/docana-$mode"
+    mkdir -p "$O"
+    STUB_DOCANA_MISSING=1 node "$T/h.js" "$WF" "$mode" "$O" 2> "$T/err" || _fail "docana skip $mode: stub run failed: $(head -5 "$T/err")"
+    assert_eq "done Cleanup" "$(cat "$O/status" 2>/dev/null)" "$mode + docana secrets missing: no halt"
+    assert_contains 'exit 3 on a document analysis check (its entry is missing) is a warning' "$(cat "$O/Preflight_worker" 2>/dev/null)" "$mode + docana: Preflight rule names the exception"
+    assert_contains 'docana_skip: its DB secrets are missing, so do not query its DBs' "$(cat "$O/Shared_state_worker" 2>/dev/null)" "$mode + docana: Shared state does not read its DBs"
+    assert_contains 'Document analysis: SKIPPED' "$(cat "$O/Dev_migrate_worker" 2>/dev/null)" "$mode + docana: Dev migrate skips it"
+    assert_not_contains 'migrate-stage.sh development --db document-analysis --repo-dir' "$(cat "$O/Dev_migrate_worker" 2>/dev/null | sed -n '/^Task:/,/^Halt conditions/p')" "$mode + docana: Dev migrate task has no docana migrate"
+    assert_contains 'Document analysis: SKIPPED' "$(cat "$O/Staging_migrate_worker" 2>/dev/null)" "$mode + docana: Staging migrate skips it"
+    assert_not_contains 'migrate-stage.sh staging --db document-analysis --repo-dir' "$(cat "$O/Staging_migrate_worker" 2>/dev/null | sed -n '/^Task:/,/^Halt conditions/p')" "$mode + docana: Staging migrate task has no docana migrate"
+    assert_contains '"docana_pending_staging": []' "$(cat "$O/Staging_migrate_worker" 2>/dev/null)" "$mode + docana: pending lists forced empty"
+    assert_contains 'document analysis DB skipped on development and staging' "$(cat "$O/Henry_ping_worker" 2>/dev/null)" "$mode + docana: ping warns"
+    assert_contains 'add the document analysis DB secrets' "$(cat "$O/Report_worker" 2>/dev/null)" "$mode + docana: report TODO"
+    # staging lacks docana migrations -> halt (they could not be applied)
+    O="$T/docana-new-$mode"
+    mkdir -p "$O"
+    STUB_DOCANA_MISSING=1 STUB_DOCANA_NEW='["20261201000000_NewDocAna"]' node "$T/h.js" "$WF" "$mode" "$O" 2> "$T/err" || _fail "docana new $mode: stub run failed: $(head -5 "$T/err")"
+    assert_eq "halted Shared state" "$(cat "$O/status" 2>/dev/null)" "$mode + docana skip with new migrations: halts"
+  done
+  assert_not_contains 'Document analysis: SKIPPED' "$(cat "$T/run/Dev_migrate_worker" 2>/dev/null)" "no docana skip: Dev migrate unchanged"
+  assert_contains 'migrate-stage.sh staging --db document-analysis --repo-dir' "$(cat "$T/run/Staging_migrate_worker" 2>/dev/null)" "no docana skip: Staging migrate unchanged"
 
   # read-only steps get one retry after a critic block; steps that write halt at once
   O="$T/retry-once"
