@@ -80,7 +80,7 @@ Each stage has two databases, and the release migrates both:
 - No SQL file runs against it; `run-stage-sql.sh --db document-analysis` is read-only. StageSql is
   for the bpp database only.
 - **Secrets missing** (its Preflight `--check` exits 3 on this machine): a warning, not a halt. The run
-  skips this database on development and staging, and Henry ping + report say so with a TODO. Shared
+  skips this database everywhere (local, development and staging), and Henry ping + report say so with a TODO. Shared
   state still compares the migration files of its `development` and `staging` heads with git; if
   `development` has one that `staging` lacks, the run halts (those migrations could not be applied).
   Exit 4 or 5 on its check still halts.

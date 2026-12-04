@@ -338,7 +338,8 @@ const R = {
 - Open rollout order notes: rollout_notes must list every paragraph of CLAUDE.md at shared_sha (git show <shared_sha>:CLAUDE.md) that starts with "**Open rollout order", with all migration ids it names. A pending migration named in such a note halts the run unless args.ack names every such id; the workflow checks this from rollout_notes, so block only when rollout_notes is incomplete or read from another commit.`,
   local: `- migrate-stage.sh local from that bpp-shared state. Halt on failure.
 - bpp-shared HEAD must still be the phase 3 commit; else halt.
-- Then migrate-stage.sh local --db document-analysis from a worktree of bpp-document-analysis at its phase 3 commit. Halt on failure.`,
+- docana_skip (run context): no document analysis step locally either (the whole document analysis DB is left out of this run); report it as skipped.
+- Otherwise: migrate-stage.sh local --db document-analysis from a worktree of bpp-document-analysis at its phase 3 commit. Halt on failure.`,
   dev: `- migrate-stage.sh development. Halt on failure.
 - bpp-shared HEAD must still be the phase 3 commit; else halt.
 - Afterwards every migration listed as pending for development must be in its __EFMigrationsHistory (read-only check); else halt.
@@ -547,8 +548,8 @@ ${DRY ? '' : `12. ${STATE} set-package <version>, then ${STATE} set-heads '<JSON
   phase('Local migrate')
   await gate(4, `1. Check git -C ${SHARED} rev-parse HEAD equals ${ctx.shared_sha}. Then: bash ${LIB}/migrate-stage.sh local
 Report the exit code and the last 30 output lines.
-2. Document analysis: ${docanaWorktree(ctx.docana_sha)}. Then: bash ${LIB}/migrate-stage.sh local --db document-analysis --repo-dir "${DOCANA_WT}"
-Report the exit code and the last 30 output lines. Then ${DOCANA_WT_REMOVE}.${dryNote('migrate-stage.sh or the git worktree commands')}`, R.local)
+2. ${ctx.docana_skip ? 'Document analysis: SKIPPED (docana_skip, its DB is left out of this run). Run nothing for it; say "document analysis DB local skipped" in the summary.' : `Document analysis: ${docanaWorktree(ctx.docana_sha)}. Then: bash ${LIB}/migrate-stage.sh local --db document-analysis --repo-dir "${DOCANA_WT}"
+Report the exit code and the last 30 output lines. Then ${DOCANA_WT_REMOVE}.`}${dryNote('migrate-stage.sh or the git worktree commands')}`, R.local)
 
   // 5. Dev migrate
   phase('Dev migrate')
@@ -709,7 +710,7 @@ ${sqlId('staging')}${dryNote('any of them')}`, R.manual, { label: 'Manual SQL (f
 - released: every promotion MR (url) and the versions (BPP.Shared.NET ${ctx.package}, UI versions from phase 7)
 - go-stella app version that now needs submitting/unlocking in App Store + Play Store (read projects/bpp-stella-app/package.json on bpp-stella-ui staging)
 - the stella ui_configs statement to run after the store release: ${ctx.stella_sql || '(take it from the run context ui_configs_sql)'}
-- what ran on the DBs (run context applied)${ctx.docana_skip ? '\n- WARNING line: "document analysis DB skipped on development and staging: secret missing in the secret store (no new migrations in this release)"' : ''}${DRY ? '\n- mark it clearly as a DRY RUN: nothing was written' : ''}
+- what ran on the DBs (run context applied)${ctx.docana_skip ? '\n- WARNING line: "document analysis DB skipped (local, development and staging): secret missing in the secret store (no new migrations in this release)"' : ''}${DRY ? '\n- mark it clearly as a DRY RUN: nothing was written' : ''}
 Then: ${PING} info "bpp-release-staging ${DRY ? '[dry-run] ' : ''}${RUN_ID} released to staging" "${SDIR}/ping-${RUN_ID}.txt"
 Return ping = the output verbatim.`, R.ping, { critics: 2, extra: { ping: { type: 'string' } } })
 
