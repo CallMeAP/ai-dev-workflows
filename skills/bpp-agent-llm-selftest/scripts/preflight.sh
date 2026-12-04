@@ -32,8 +32,9 @@ if [ -n "$pid" ]; then
   envf=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null)
   db=$(grep -o '^ConnectionStrings__DefaultConnection=.*' <<<"$envf" | grep -oiE 'Database=[^;]*' | cut -d= -f2)
   [ "$db" = "$DEMO_DB" ] && out PASS agent-db "Database=$db" || out FAIL agent-db "agent runs on Database='${db:-?}', want $DEMO_DB"
-  grep -q '^Agent__AutoApproveWrites=false' <<<"$envf" && out PASS no-auto-approve "Agent__AutoApproveWrites=false" \
-    || out FAIL no-auto-approve "Agent__AutoApproveWrites=false not in the agent env (write cards would be skipped)"
+  # Builds with D-1064 have no auto-approve at all; older builds must not set it to true.
+  grep -qi '^Agent__AutoApproveWrites=true' <<<"$envf" && out FAIL no-auto-approve "Agent__AutoApproveWrites=true in the agent env (write cards would be skipped)" \
+    || out PASS no-auto-approve "no auto-approve in the agent env"
   AGENT_ENV=$envf
 else out FAIL agent-is-demo "no listener on $(port_of "$AGENT_URL")"; AGENT_ENV=; fi
 n52=$(ss -ltnH 2>/dev/null | grep -cE ':52[0-9][0-9]\s')
@@ -96,7 +97,7 @@ else out PASS codex-quota "5h=$p% week=$s% (stop $MAX_PRIMARY_PCT/$MAX_SECONDARY
 # 6 checks behind the login
 if [ "$NOLOGIN" = 1 ]; then
   out SKIP codex-link "--no-login"; want model-switch && out SKIP providers "--no-login"
-  { want mail-loop || want injection; } && out SKIP mail-form "--no-login"
+  { want mail-loop || want injection; } && out SKIP mail-form "--no-login" && out SKIP mail-llm "--no-login"
 else
   if [ -z "$JAR" ]; then JAR=$(mktemp); trap 'rm -f "$JAR"' EXIT; login "$JAR" || out FAIL login "demo auth login failed"; fi
   if codex_linked "$JAR"; then out PASS codex-link "linked"
@@ -110,6 +111,13 @@ else
     ctx=$(curl -s --max-time 5 -b "$JAR" "$CONNECTOR_URL/api/external-mail-dashboard-synthetic-mail/context")
     [ "$(jq -r '.canCreate' <<<"$ctx" 2>/dev/null)" = true ] && out PASS mail-form "synthetic test-mail form canCreate" \
       || out FAIL mail-form "connector synthetic form not usable: $(cut -c1-120 <<<"$ctx")"
+    # D-1072: mail jobs run on setting:mail_llm; the suites claim Codex, so it must be openai-codex for a linked developer owner
+    ml=$(mail_llm "$JAR")
+    if [ -z "$ml" ]; then out WARN mail-llm "no setting mail_llm on this agent (a build before D-1072: mail jobs follow the owner's choice)"
+    elif [ "$ml" != openai-codex ]; then out FAIL mail-llm "setting mail_llm is '${ml:-?}': mail jobs would run on Qwen. Set it: . scripts/lib.sh; set_mail_llm <jar> openai-codex (or dashboard > LLM für Mail-Jobs)"
+    elif ! is_developer "$JAR"; then out FAIL mail-llm "mail_llm=openai-codex, but the login is no developer: mail jobs run on Qwen (not_developer)"
+    elif ! codex_linked "$JAR"; then out FAIL mail-llm "mail_llm=openai-codex, but no live Codex link: mail jobs run on Qwen (codex_not_linked)"
+    else out PASS mail-llm "mail_llm=openai-codex, developer, Codex linked"; fi
   fi
 fi
 

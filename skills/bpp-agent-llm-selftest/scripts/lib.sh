@@ -61,3 +61,13 @@ login() {
   chmod 600 "$1" 2>/dev/null
   [ "$code" = 200 ] || { echo "login failed: HTTP $code" >&2; return 1; }
 }
+
+# D-1072/D-1073: mail jobs run on the dashboard setting „LLM für Mail-Jobs“ (setting:mail_llm), not on the chat choice or
+# Llm__DefaultProvider; Codex only for a developer owner with a live Codex link, else Qwen.
+# mail_llm <jar>: the stored value (llamacpp | openai-codex)
+mail_llm() { curl -s --max-time 5 -b "$1" "$AGENT_URL/api/agent-dashboard/settings/mail_llm" | jq -r '.entries[]? | select(.name=="provider") | .value'; }
+# set_mail_llm <jar> <provider>: saves a new version (a demo-DB write, audited); prints the HTTP code
+set_mail_llm() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 -b "$1" -X POST -H 'content-type: application/json' \
+  -d "$(jq -nc --arg p "$2" '{values:{provider:$p}}')" "$AGENT_URL/api/agent-dashboard/settings/mail_llm"; }
+# is_developer <jar>: 0 when the logged-in user has IsDeveloper
+is_developer() { [ "$(curl -s --max-time 5 -b "$1" "$AGENT_URL/api/agent-dashboard/whoami" | jq -r '.isDeveloper' 2>/dev/null)" = true ]; }

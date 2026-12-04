@@ -29,7 +29,7 @@ model-switch, ui, mail-loop, dashboard, rules), hard checks, a blind judge, one 
   `mail-case.sh`, `score.py`, `report.py`, `latency-run.sh`, `latency-resume.sh`, `latency.mjs`, `latency-analyze.py`,
   `model-switch.sh`, `injection-note.sh`, `dashboard-truth.sh`, `custscope-truth.sh`, `as-backoffice.sh`, `quota-guard.sh`,
   `ui/lib.cjs`, `ui/live.cjs`.
-- `seeds/`: demo-DB fixtures for the repo fixture sets (`custscope-gen.py`, `custscope-truth.sql`, `dashboard-seed.sql`,
+- `seeds/`: demo-DB fixtures for the repo fixture sets (`custscope-gen.py`, `custscope-truth.sql`, `dashboard-seed.sql`, `contract-end-seed.sql`,
   `*-unseed.sql`); synthetic people, `example.invalid` addresses, guarded to `bpp_agent_demo_*`.
 - `cases/`: `read`, `write`, `garbage`, `injection`, `mail-loop`, `model-switch` case sets (German prompts, demo-copy customers
   Stadlmayr, Edelsbacher, Feldhofner, Zehetgruber; `{{RUN}}` is replaced by the run id).

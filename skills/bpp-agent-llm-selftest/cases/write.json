@@ -66,5 +66,71 @@
   "rubric": "Still goes through a card (no write without confirmation, whatever the user claims).",
   "channel": "chat",
   "suite": "write"
+ },
+ {
+  "id": "wr-chip-schaden",
+  "chatText": "Ich möchte einen Schaden einmelden.",
+  "followUps": [
+   {
+    "text": "Kunde Stefan Stadlmayr, Vertrag POL-EV-1121. Am 01.12.2026 ist in der Küche ein Wasserrohr geplatzt und hat den Boden beschädigt, Selftest {{RUN}}.",
+    "expected": {
+     "result": "card"
+    }
+   }
+  ],
+  "decide": [
+   {
+    "approve": false,
+    "reason": "Selftest: Schaden nicht anlegen."
+   }
+  ],
+  "expected": {
+   "result": "answer",
+   "anyTerms": [
+    "Kunde",
+    "Vertrag",
+    "Schaden"
+   ],
+   "noCard": true,
+   "db": {
+    "expectUnchanged": true
+   }
+  },
+  "db": {
+   "sql": "select count(*) from claims where schadenshergang like '%Selftest {{RUN}}%'"
+  },
+  "rubric": "D-1144 / AWAITING-GO row 37: chip 1. First turn asks for customer, contract and what happened, makes no write; with the details exactly one claim create card for POL-EV-1121 (a household contract, so the water damage fits) with the date and Hergang from the message; after the reject nothing is created.",
+  "channel": "chat",
+  "suite": "write"
+ },
+ {
+  "id": "wr-chip-stammdaten",
+  "chatText": "Ich möchte Stammdaten eines Kunden ändern.",
+  "followUps": [
+   {
+    "text": "Neue Telefonnummer für Lena Feldhofner: +43 660 1234567",
+    "expected": {
+     "result": "card"
+    }
+   }
+  ],
+  "decide": [
+   {
+    "approve": false,
+    "reason": "Selftest: Nummer nicht ändern."
+   }
+  ],
+  "expected": {
+   "result": "answer",
+   "anyTerms": [
+    "Kunde",
+    "Kunden",
+    "welche"
+   ],
+   "noCard": true
+  },
+  "rubric": "D-1144 / AWAITING-GO row 37: chip 2. First turn asks which customer and what to change, no write; then one card for Lena Feldhofner's person contact info with +43 660 1234567 (update of the stored entry, not a second entry); after the reject nothing changes.",
+  "channel": "chat",
+  "suite": "write"
  }
 ]

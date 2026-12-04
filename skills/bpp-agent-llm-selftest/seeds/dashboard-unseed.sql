@@ -7,3 +7,10 @@ delete from chat_message_recipients where id in ('db5d0000-0000-4000-8000-000000
 delete from chat_messages where chat_room_id='db5d0000-0000-4000-8000-0000000c0001';
 delete from persons_chats where chats_id='db5d0000-0000-4000-8000-0000000c0001';
 delete from chat_rooms where id='db5d0000-0000-4000-8000-0000000c0001';
+
+-- (5) D-1141 customer chat of Maria Huber
+delete from chat_message_recipients where id = 'db5d0000-0000-4000-8000-0000000c2003';
+delete from chat_messages where chat_room_id='db5d0000-0000-4000-8000-0000000c0002';
+delete from chat_room_topics where chat_room_id='db5d0000-0000-4000-8000-0000000c0002';
+delete from persons_chats where chats_id='db5d0000-0000-4000-8000-0000000c0002';
+delete from chat_rooms where id='db5d0000-0000-4000-8000-0000000c0002';

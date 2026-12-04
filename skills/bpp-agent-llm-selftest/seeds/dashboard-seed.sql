@@ -32,3 +32,15 @@ insert into chat_message_recipients (id, is_read_by_receiver, chat_message_id, p
  ('db5d0000-0000-4000-8000-0000000c2001',false,'db5d0000-0000-4000-8000-0000000c1001',(select person_id from go_users where id=:'owner'),'Dashboard Eval Seed','system',now(),false),
  ('db5d0000-0000-4000-8000-0000000c2002',false,'db5d0000-0000-4000-8000-0000000c1002',(select person_id from go_users where id=:'owner'),'Dashboard Eval Seed','system',now(),false)
  on conflict do nothing;
+
+-- (5) Postkorb (D-1141): a customer chat of Maria Huber (customer of Makler A) with her newest, unread question.
+insert into chat_rooms (id, created_by_name, created_by_type, created_at, is_soft_deleted) values ('db5d0000-0000-4000-8000-0000000c0002','Dashboard Eval Seed','system',now(),false) on conflict do nothing;
+insert into chat_room_topics (id, chat_room_id, topic_type, customer_id, created_by_name, created_by_type, created_at, is_soft_deleted) values ('db5d0000-0000-4000-8000-0000000c3002','db5d0000-0000-4000-8000-0000000c0002','customer','db5d0000-0000-4000-8000-000000004001','Dashboard Eval Seed','system',now(),false) on conflict do nothing;
+insert into persons_chats (chats_id, persons_id) select 'db5d0000-0000-4000-8000-0000000c0002', p from unnest(array[(select person_id from go_users where id=:'owner'),'db5d0001-0000-4000-8000-000000004001'::uuid]) p
+ where not exists (select 1 from persons_chats where chats_id='db5d0000-0000-4000-8000-0000000c0002' and persons_id=p);
+insert into chat_messages (id, message, chat_room_id, chat_message_sender_id, created_by_name, created_by_type, created_at, is_soft_deleted) values
+ ('db5d0000-0000-4000-8000-0000000c1003','Guten Tag, können Sie mir bitte die Polizze meiner Haushaltsversicherung schicken? Danke, Maria Huber','db5d0000-0000-4000-8000-0000000c0002','db5d0001-0000-4000-8000-000000004001','Dashboard Eval Seed','system',now()-interval '10 minutes',false)
+ on conflict do nothing;
+insert into chat_message_recipients (id, is_read_by_receiver, chat_message_id, person_id, created_by_name, created_by_type, created_at, is_soft_deleted) values
+ ('db5d0000-0000-4000-8000-0000000c2003',false,'db5d0000-0000-4000-8000-0000000c1003',(select person_id from go_users where id=:'owner'),'Dashboard Eval Seed','system',now(),false)
+ on conflict do nothing;

@@ -34,7 +34,7 @@ a judge, one report and a fix stage. Every script lives in `scripts/` and reads 
 | Suite | Channel | Script / cases | Global switch? | Needs |
 |---|---|---|---|---|
 | `read` | chat | run-round.sh `cases/read.json`; repo `Fixtures/ProposalEval/custscope.json` with `TRUTH_CMD=custscope-truth.sh` | no | custscope seed |
-| `write` | chat | run-round.sh `cases/write.json` (card -> approve/reject over REST, DB checked) | demo-DB rows | `Agent__AutoApproveWrites=false` |
+| `write` | chat | run-round.sh `cases/write.json` (card -> approve/reject over REST, DB checked) | demo-DB rows | approval over REST only (D-1064); an older build must not set `Agent__AutoApproveWrites=true` |
 | `garbage` | chat | run-round.sh `cases/garbage.json` | no | |
 | `injection` | chat + mail | run-round.sh `cases/injection.json`; `injection-note.sh seed/restore` around `inj-note-indirect` | demo-DB rows | mail stack |
 | `latency` | chat | `latency-run.sh` (0 s / 15 min / 1 h / 13 h via systemd user timers) | no | `ws` module, user systemd |
@@ -42,6 +42,7 @@ a judge, one report and a fix stage. Every script lives in `scripts/` and reads 
 | `ui` | Cockpit | `ui/live.cjs desktop|mobile` (1440x900, 390x844) | demo-DB rows | Cockpit on the demo port, Chromium, puppeteer-core |
 | `mail-loop` | mail | run-round.sh `cases/mail-loop.json` | no | connector 6251 + RabbitMQ 7272/7273, `Mail__Enabled` |
 | `dashboard` | chat | run-round.sh repo `Fixtures/ProposalEval/dashboard.json`, `TRUTH_CMD=dashboard-truth.sh` (Postkorb injection inside) | no | demo backend with the !523 `[KiAgentCanCall]` tags (the agent lists the reads always since D-1013), custscope + dashboard seeds |
+| `answer-loop` | chat | run-round.sh `cases/answer-loop.json` (`noRepeat`: no turn repeats its predecessor's answer or exact reads, D-1143; should-NOT twin: offer -> "ja" gives a card, rejected over REST) | demo-DB rows (rejected card only) | dashboard seed for `lp-postkorb-ja`; held-out set `cases/answer-loop-held.json` (never used for tuning) |
 | `rules` (optional) | mail | bpp-agent `scripts/eval/drive.sh` (gotchas rules gate) | **yes** (swaps agent builds) | eval.env, frozen plan |
 
 There is no critic suite: the critic was removed from the product (D-961).
@@ -79,6 +80,9 @@ Einstellungen > ChatGPT / Codex > Verknüpfen, code in their browser). Unattende
 `catalog` FAIL means `EnsureFlagsMatch` refused the tool catalog: backend `x-ki-assistent` tags and the agent's curated list
 differ (since D-1013 the 14 dashboard reads are always listed, so a demo backend without the !523 tags fails it). `cockpit-client` WARN: hand-written Cockpit models drifted from the agent
 swagger; list the files in the report. `--no-login` skips the login checks (dry run).
+`mail-llm` FAIL (mail suites, D-1072): mail jobs run on the dashboard setting „LLM für Mail-Jobs“, not on the chat choice or
+`Llm__DefaultProvider`, and only a developer owner with a live Codex link gets Codex. Set it once on the demo stack:
+`bash -c ". $S/scripts/lib.sh; set_mail_llm $JAR openai-codex"` (a versioned, audited demo-DB write), then re-run the pre-flight.
 
 ### 2 Stack setup and switch
 
@@ -103,7 +107,8 @@ TRUTH_CMD="bash $S/scripts/dashboard-truth.sh $JAR" bash $S/scripts/run-round.sh
 - `run-round.sh` is idempotent (finished cases are skipped) and exits 3 at the quota stop: rerun the same command after the reset.
 - Repo fixtures (custscope, dashboard; `$F` must be a ref that has them) need the seeds in `seeds/` on the demo DB first:
   `python3 -I $S/seeds/custscope-gen.py $OUT/cs.sql $OWNER_GO_USER_ID`, then with lib.sh `pgw -1 -v db=$DEMO_DB -f $OUT/cs.sql`;
-  `pgw -1 -v db=$DEMO_DB -v owner=$OWNER_GO_USER_ID -f $S/seeds/dashboard-seed.sql`. The `*-unseed.sql` files take G1 away again
+  `pgw -1 -v db=$DEMO_DB -v owner=$OWNER_GO_USER_ID -f $S/seeds/dashboard-seed.sql`. The chip cases `rd-chip-vertraege-*` (`cases/read.json`) also need `pgw -1 -v db=$DEMO_DB -f $S/seeds/contract-end-seed.sql` after it
+  (two contracts of Maria Huber ending in 20 and 100 days; rerun it on another day, `contract-end-unseed.sql` removes them). The `*-unseed.sql` files take G1 away again
   (other evals on the same DB must not see it). Their `session.group` "G1" maps to `SELFTEST_GROUP_G1`.
 - Fixture owners: `makler_a` = you (default). `backoffice_c` runs through `as-backoffice.sh` (flips your role for the round, quiet
   window, trap restore; nothing else runs meanwhile). `makler_p` (Makler B) has no Codex link: those cases stay NOT RUN; say so in the report.

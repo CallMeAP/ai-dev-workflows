@@ -3,6 +3,9 @@
 // cards in order over REST (POST .../pending/{id}/decision), and the decision's finalText is recorded.
 // Usage: node chat-case.mjs <cookie-jar> <case.json> <out.json>     env AGENT_URL, SELFTEST_TAG (title prefix), SELFTEST_RUN_ID ({{RUN}}),
 //   SELFTEST_GROUP_<name> (repo fixtures' session.group)
+// Case "turnGapSeconds": at least that many seconds between the end of a turn and the next message (long chats: stays under the
+// Qwen prompts-per-minute cap). Each turn keeps its turnId and chip sources; at the end the session's stored messages are kept as
+// "messages" (role, turnId, content length, inContext, chip sources; no text) for the long-chat notice check (D-1106).
 // Never prints the cookie.
 import { readFileSync, writeFileSync } from 'node:fs';
 const [jar, caseFile, outFile] = process.argv.slice(2);
@@ -61,7 +64,10 @@ async function waitTurnEnded() {
   }
   return -1;
 }
+let lastEnd = 0;
 for (const [k, text] of texts.entries()) {
+  const gap = (c.turnGapSeconds ?? 0) * 1000 - (Date.now() - lastEnd);
+  if (k > 0 && gap > 0) await sleep(gap);
   // model-switch suite: {"switchTo": {"provider": "openai-codex", "model": "gpt-6-astra"}} on a follow-up switches the session first
   // (PATCH /api/agent-session/{id}/provider, only on builds that have the mid-session switch)
   if (switches[k]) {
@@ -75,7 +81,8 @@ for (const [k, text] of texts.entries()) {
   await fetch(url, { method: 'POST', headers: H, body: JSON.stringify({ type: 1, invocationId: String(inv++), target: 'SendMessage', arguments: [res.sessionId, text] }) + RS });
   const out = await Promise.race([done, new Promise(r => setTimeout(() => r({ target: 'TIMEOUT' }), 300000))]);
   const end = out.target === 'ReceiveConfirmationRequest' ? 'card' : out.target;
-  res.turns.push({ text, end, finalText: out.arg?.finalText ?? null, pendingId: out.arg?.pendingId ?? null,
+  res.turns.push({ text, end, finalText: out.arg?.finalText ?? null, pendingId: out.arg?.pendingId ?? null, turnId: out.arg?.turnId ?? null,
+    options: (out.arg?.options ?? []).map(o => ({ source: o?.source ?? null, label: o?.label ?? null })),
     error: ['ReceiveTurnDone', 'ReceiveConfirmationRequest'].includes(out.target) ? null : JSON.stringify(out.arg ?? null).slice(0, 500), seconds: (Date.now() - ts) / 1000 });
   // answer every card of this turn that the case has a decision for; the continuation runs server-side and its text comes back in the body
   while (end === 'card' && decide.length && res.cards.length > res.decisions.length) {
@@ -96,8 +103,15 @@ for (const [k, text] of texts.entries()) {
       raw: j ? (r.status === 409 ? body.slice(0, 300) : null) : body.slice(0, 300), code: j?.code ?? null, attempts, waitedMs });
     await new Promise(r2 => setTimeout(r2, 1500));
   }
+  lastEnd = Date.now();
   if (!['ReceiveTurnDone', 'ReceiveConfirmationRequest'].includes(out.target)) break;
 }
+try {
+  const mr = await fetch(`${base}/api/agent-session/${res.sessionId}/messages?limit=100`, { headers: H });
+  if (mr.status === 200) res.messages = (await mr.json()).map(m => ({ role: m.role, turnId: m.turnId ?? null, contentKind: m.contentKind,
+    len: (m.content ?? '').length, inContext: m.inContext, sources: (m.options ?? []).map(o => o?.source ?? null) }));
+  else res.messagesStatus = mr.status;
+} catch (e) { res.messagesStatus = String(e).slice(0, 200); }
 res.events = events; save();
 await fetch(url, { method: 'DELETE', headers: H });
 process.exit(0);
