@@ -1,0 +1,438 @@
+[
+  {
+    "label": "pilot",
+    "phase": "Pilot",
+    "result": {
+      "done": [
+        "bpp-shared docs/agents/README.md is now built to be imported (106 lines). It keeps the 'Audience: agents' line and has 15 core rules for every change, taken from coding-rules.md, tests-e2e.md section 1 and the README rules. It also has a 'Before task X, read page Y' table, the Skills table (the '## Skills' heading is kept because bpp-file links to #skills), the human links and the repo-differences overview. One line explains why the sub-pages are not imported: they total about 1100 lines and would load every session. Another line explains how to open the relative links from another repo.",
+        "The rollout notes (which repos still keep copies, and how to remove a copy) moved out of README.md into a new page, /home/alex/Entwicklung/bpp/bpp-shared.worktrees/docs-handbook/docs/agents/maintaining.md. That page also has rules for editing README.md: keep it under about 120 lines and add no '@' imports of the sub-pages. README.md links to it from the task table and the repo-differences section. Nothing in docs/ linked to the moved anchors (checked with grep).",
+        "bpp-file CLAUDE.md (/home/alex/Entwicklung/bpp/bpp-file.worktrees/docs-readme-pilot/CLAUDE.md): added the standard block right after the 'Audience:' line and removed the old plain bullet pointing to docs/agents, so it is not said twice. The handbook/checklist bullet and the skills bullet stay because they add the MR template and the repo's skills.",
+        "bpp-file README.md already links the developer handbook (line 10, 'New to the BPP repos? Start with the developer handbook'), so it was left unchanged.",
+        "Both worktrees are clean after committing. Nothing was pushed."
+      ],
+      "commits": [
+        "bpp-shared docs/handbook worktree: 3c75cec2 docs: point agents and developers to the bpp-shared rules (docs/agents/README.md, new docs/agents/maintaining.md)",
+        "bpp-file docs/readme-pilot worktree: ec04829 docs: point agents and developers to the bpp-shared rules (CLAUDE.md only)"
+      ],
+      "problems": [
+        "The import does not load anywhere yet: /home/alex/Entwicklung/bpp/bpp-shared/docs/agents does not exist in the main bpp-shared checkout (checked with ls). It will load only after the docs-handbook branch lands on bpp-shared development and the main checkout is pulled. Until then agents fall back to the GitLab link, and that blob URL on development also returns 404 until the merge (I did not run this check).",
+        "The relative path '../bpp-shared/...' only works from a main checkout under ~/Entwicklung/bpp/<repo>. From a worktree like bpp-file.worktrees/<name>, '../bpp-shared' resolves to bpp-file.worktrees/bpp-shared, which does not exist. Agents working in worktrees will therefore always need the link fallback. Per the docs quoted in the task, the import is also outside the working directory, so it shows a one-time approval dialog for each project. What happens when the import target is missing is not documented and I did not test it.",
+        "This step did not cover bpp-shared-template; the user asked to wire it into the flow. A later step needs to add the block to its CLAUDE.md, so that repos created from the template get it.",
+        "Extra scope: maintaining.md is a new file I created so README.md stays short as an import target. Its content was moved from README.md, not newly written."
+      ]
+    }
+  },
+  {
+    "label": "note:bpp-vera-connector",
+    "phase": "Notes",
+    "result": {
+      "done": [
+        "Confirmed bpp-vera-connector is a .NET repo on origin/development: it has BPP.VeraConnector.NET/BPP.VeraConnector.sln and 6 csproj files. Remote is https://gitlab.com/lipso/clients/brokernet/bpp-vera-connector.git.",
+        "Created worktree /home/alex/Entwicklung/bpp/bpp-vera-connector.worktrees/shared-rules-note on new branch docs/shared-rules-note, based on origin/development at b9777b0.",
+        "Added the standard block at the very top of /home/alex/Entwicklung/bpp/bpp-vera-connector.worktrees/shared-rules-note/CLAUDE.md. That file is at the repo root and has no 'Audience:' line, so the import is @../bpp-shared/docs/agents/README.md. No existing content was removed.",
+        "Added the handbook line to /home/alex/Entwicklung/bpp/bpp-vera-connector.worktrees/shared-rules-note/README.md, right after the '# BPP VERA Connector' heading. The README did not link the handbook before.",
+        "Committed only CLAUDE.md and README.md with the Co-Authored-By trailer. Nothing was pushed. Working tree is clean."
+      ],
+      "commits": [
+        "d865de863a22f4866ff532647f2a2ceb9d45c047 docs: point agents and developers to the bpp-shared rules (bpp-vera-connector, branch docs/shared-rules-note, worktree /home/alex/Entwicklung/bpp/bpp-vera-connector.worktrees/shared-rules-note, not pushed)"
+      ],
+      "problems": [
+        "The task says the recipes were removed from the other repos, but this repo's CLAUDE.md on origin/development (b9777b0) still has its own 'Creating DTOs' recipe section. I did not touch it because the task says not to remove content in this step.",
+        "The @../bpp-shared import resolves from the main checkout at /home/alex/Entwicklung/bpp/bpp-vera-connector. It does not resolve from inside this worktree, because /home/alex/Entwicklung/bpp/bpp-vera-connector.worktrees/bpp-shared does not exist. The link text in the block covers that case. I did not test the import in a Claude Code session."
+      ]
+    }
+  },
+  {
+    "label": "note:bpp-backend",
+    "phase": "Notes",
+    "result": {
+      "done": [
+        "bpp-backend is a .NET repo: origin/development has csproj files under BPP.Backend.NET/.",
+        "Created worktree /home/alex/Entwicklung/bpp/bpp-backend.worktrees/shared-rules-note on new branch docs/shared-rules-note from origin/development (057738c7e).",
+        "/home/alex/Entwicklung/bpp/bpp-backend.worktrees/shared-rules-note/CLAUDE.md: the repo had no 'Audience:' line, so the standard 'BPP fleet rules (read first)' block went at the very top (import @../bpp-shared/docs/agents/README.md plus the agents and handbook links), followed by a '---' separator. No existing content was removed.",
+        "/home/alex/Entwicklung/bpp/bpp-backend.worktrees/shared-rules-note/README.md: added the handbook line after the intro sentence 'This project is the main backend service for the cockpit-ui.' The README had no handbook link before.",
+        "Committed locally only (CLAUDE.md and README.md, 10 insertions). Nothing was pushed."
+      ],
+      "commits": [
+        "70ea7cf8b2d4290d654b429ea020b43ff505aa44 (bpp-backend, branch docs/shared-rules-note, worktree /home/alex/Entwicklung/bpp/bpp-backend.worktrees/shared-rules-note) docs: point agents and developers to the bpp-shared rules"
+      ],
+      "problems": [
+        "The import target does not exist yet. /home/alex/Entwicklung/bpp/bpp-shared/docs/agents/ is not in the local checkout, and 'git ls-tree origin/development docs/agents/' in bpp-shared returned nothing (I did not fetch bpp-shared first). So the @-import only resolves after the bpp-shared docs/agents change reaches development and the local checkout is updated.",
+        "The @../bpp-shared import resolves relative to the CLAUDE.md file. From this worktree that means /home/alex/Entwicklung/bpp/bpp-backend.worktrees/bpp-shared, which does not exist. The import only works from the main checkout at /home/alex/Entwicklung/bpp/bpp-backend, which is the intended case; the link text in the block covers the rest."
+      ]
+    }
+  },
+  {
+    "label": "note:bpp-arag-connector",
+    "phase": "Notes",
+    "result": {
+      "done": [
+        "Confirmed bpp-arag-connector is a .NET repo on origin/development (BPP.AragConnector.NET/BPP.AragConnector.sln plus csproj files). The local checkout already existed, so no clone was needed.",
+        "Created the worktree /home/alex/Entwicklung/bpp/bpp-arag-connector.worktrees/shared-rules-note on the new branch docs/shared-rules-note, based on origin/development (92dea57).",
+        "CLAUDE.md is at the repo root and has no 'Audience:' line, so I put the STANDARD BLOCK at the very top with the import '@../bpp-shared/docs/agents/README.md'. A '---' line separates it from the existing content, which is unchanged.",
+        "README.md: added the line 'Shared rules and onboarding: [BPP developer handbook](...)' right after the '# BPP ARAG Connector' title. The README did not link the handbook before.",
+        "Made one local commit with only CLAUDE.md and README.md staged: 6a350edc4d1e99fb0c82b3588c3f1f75ef0fde5c 'docs: point agents and developers to the bpp-shared rules', with the Co-Authored-By trailer. Not pushed. The worktree is clean."
+      ],
+      "commits": [
+        "bpp-arag-connector 6a350edc4d1e99fb0c82b3588c3f1f75ef0fde5c (branch docs/shared-rules-note, worktree /home/alex/Entwicklung/bpp/bpp-arag-connector.worktrees/shared-rules-note) - docs: point agents and developers to the bpp-shared rules - NOT pushed"
+      ],
+      "problems": [
+        "The import '@../bpp-shared/docs/agents/README.md' works only from the main checkout /home/alex/Entwicklung/bpp/bpp-arag-connector. From this worktree it points to /home/alex/Entwicklung/bpp/bpp-arag-connector.worktrees/bpp-shared, which does not exist. The text fallback with the link covers that case. I did not test how Claude Code handles a missing import target.",
+        "The '---' lines around the STANDARD BLOCK were unclear: block markers in the brief, or content? I read them as markers, left them out, and added one '---' between the block and the existing content. Other repos in this workflow may have done this differently."
+      ]
+    }
+  },
+  {
+    "label": "note:bpp-auth",
+    "phase": "Notes",
+    "result": {
+      "done": [
+        "Confirmed bpp-auth is a .NET repo on origin/development: BPP.Auth.NET/BPP.Auth.NET.sln and two csproj files.",
+        "Created worktree /home/alex/Entwicklung/bpp/bpp-auth.worktrees/shared-rules-note on new branch docs/shared-rules-note from origin/development (d5bf059).",
+        "CLAUDE.md is at the repo root and had no 'Audience:' line, so the standard block went in at the very top, above the '# BPP.Auth.NET — Coding Guidelines' heading. The import path is @../bpp-shared/docs/agents/README.md. Nothing existing was removed.",
+        "README.md had no handbook link, so the handbook line went in right after the '## BPP Central Auth Microservice' heading.",
+        "Committed locally with only CLAUDE.md and README.md staged: 398aad0 'docs: point agents and developers to the bpp-shared rules' with the Co-Authored-By trailer. The working tree is clean and nothing was pushed."
+      ],
+      "commits": [
+        "bpp-auth 398aad0 (branch docs/shared-rules-note, worktree /home/alex/Entwicklung/bpp/bpp-auth.worktrees/shared-rules-note) docs: point agents and developers to the bpp-shared rules"
+      ],
+      "problems": [
+        "The import target and both linked files are not on bpp-shared origin/development yet. docs/agents/README.md and docs/handbook/README.md exist only on the bpp-shared branch docs/dotnet-handbook (worktree /home/alex/Entwicklung/bpp/bpp-shared.worktrees/docs-handbook, 3c75cec2). The local bpp-shared checkout is on development and does not have them either. Until that branch merges, the @import will not resolve and both development-branch links return 404. Push this commit only after the bpp-shared docs land on development.",
+        "The relative import ../bpp-shared resolves only from the main checkout /home/alex/Entwicklung/bpp/bpp-auth. From this worktree it points to bpp-auth.worktrees/bpp-shared, which does not exist. This is expected and does not block anything.",
+        "Placement: the block now sits above the file's H1 because the brief said 'very top', so a ## heading comes before the # title. If the orchestrator would rather keep the H1 first, this needs a follow-up commit (no amend)."
+      ]
+    }
+  },
+  {
+    "label": "note:bpp-id-austria-connector",
+    "phase": "Notes",
+    "result": {
+      "done": [
+        "Confirmed .NET repo on origin/development: BPP.IdAustriaConnector.NET/BPP.IdAustriaConnector.NET.sln plus 3 csproj files",
+        "Worktree: /home/alex/Entwicklung/bpp/bpp-id-austria-connector.worktrees/shared-rules-note (branch docs/shared-rules-note, based on origin/development a5a7030)",
+        "CLAUDE.md is at the repo root and has no 'Audience:' line, so the standard block went at the very top, above '# CLAUDE.md — bpp-id-austria-connector', with the import path unchanged (@../bpp-shared/docs/agents/README.md). Existing content was not touched.",
+        "README.md: added the handbook line under the intro sentence. The README did not link the handbook before.",
+        "Local commit 664b9fd 'docs: point agents and developers to the bpp-shared rules' with the Co-Authored-By trailer. Only CLAUDE.md and README.md changed (8 insertions). Nothing pushed."
+      ],
+      "commits": [
+        "bpp-id-austria-connector 664b9fd (local only, branch docs/shared-rules-note, worktree /home/alex/Entwicklung/bpp/bpp-id-austria-connector.worktrees/shared-rules-note)"
+      ],
+      "problems": [
+        "The import target /home/alex/Entwicklung/bpp/bpp-shared/docs/agents/README.md does not exist in the local bpp-shared checkout, and git ls-tree finds no docs/agents/ on the local bpp-shared origin/development ref (I did not fetch bpp-shared first). Until that lands, the @import and both links point at nothing. The bpp-shared docs need to be pushed before or together with this commit.",
+        "The repo also has an empty folder at /home/alex/Entwicklung/bpp/bpp-id-austria-connector/bpp-id-austria-connector.worktrees inside the checkout. I left it alone and used the sibling path the brief gave."
+      ]
+    }
+  },
+  {
+    "label": "note:bpp-ccc-connector",
+    "phase": "Notes",
+    "result": {
+      "done": [
+        "bpp-ccc-connector is a .NET repo on origin/development (BPP.CccConnector.NET/BPP.CccConnector.sln plus 2 csproj). Checked with git ls-tree after a fetch.",
+        "Created the worktree /home/alex/Entwicklung/bpp/bpp-ccc-connector.worktrees/shared-rules-note on the new branch docs/shared-rules-note, based on origin/development 286431c.",
+        "/home/alex/Entwicklung/bpp/bpp-ccc-connector.worktrees/shared-rules-note/CLAUDE.md: added the standard block exactly as given. The file has no 'Audience:' line, so I put the block directly under the H1 title '# CLAUDE.md — bpp-ccc-connector' rather than above it (assumption). No existing content was removed.",
+        "/home/alex/Entwicklung/bpp/bpp-ccc-connector.worktrees/shared-rules-note/README.md: added the handbook line right under the H1 title. The README did not link the handbook before.",
+        "Committed locally: af3fbb7 'docs: point agents and developers to the bpp-shared rules' with the Co-Authored-By trailer. Only CLAUDE.md and README.md are staged, and the working tree is clean. Nothing was pushed."
+      ],
+      "commits": [
+        "bpp-ccc-connector af3fbb7 (branch docs/shared-rules-note, worktree /home/alex/Entwicklung/bpp/bpp-ccc-connector.worktrees/shared-rules-note), not pushed"
+      ],
+      "problems": [
+        "The import target and link targets do not exist yet. bpp-shared origin/development has no docs/agents/ or docs/handbook/ (git ls-tree returned nothing), and the local /home/alex/Entwicklung/bpp/bpp-shared checkout on development has only docs/superpowers. So the @import and both links will not resolve until the bpp-shared docs are pushed. Push bpp-shared first when the go comes.",
+        "'@../bpp-shared/...' resolves to the sibling checkout only from the main checkout at /home/alex/Entwicklung/bpp/bpp-ccc-connector. From a worktree under bpp-ccc-connector.worktrees/<name>/ it points to the non-existent bpp-ccc-connector.worktrees/bpp-shared, so the block's fallback text (open the link) is what applies there.",
+        "The main checkout is on feature/BRO-1326-ccc-connector-v1, not development. I left it untouched."
+      ]
+    }
+  },
+  {
+    "label": "note:bpp-external-mail-connector",
+    "phase": "Notes",
+    "result": {
+      "done": [
+        "Confirmed bpp-external-mail-connector is a .NET repo on origin/development: BPP.ExternalMailConnector.NET/BPP.ExternalMailConnector.sln plus 9 csproj files",
+        "Created worktree /home/alex/Entwicklung/bpp/bpp-external-mail-connector.worktrees/shared-rules-note on branch docs/shared-rules-note, based on origin/development 62afd9e",
+        "CLAUDE.md: added the standard block at the very top, above the '# CLAUDE.md' heading, because the file has no 'Audience:' line. CLAUDE.md is at the repo root, so '@../bpp-shared/docs/agents/README.md' needed no path change. The '---' lines in the task text were treated as the edges of the block and not copied in",
+        "README.md: added the handbook line right after the first intro paragraph; the README had no handbook link before",
+        "Committed locally: 16a1c9a 'docs: point agents and developers to the bpp-shared rules' with the Co-Authored-By trailer. It changes only CLAUDE.md (+6) and README.md (+2). Nothing pushed"
+      ],
+      "commits": [
+        "bpp-external-mail-connector 16a1c9a (worktree /home/alex/Entwicklung/bpp/bpp-external-mail-connector.worktrees/shared-rules-note, branch docs/shared-rules-note, not pushed)"
+      ],
+      "problems": [
+        "The import target does not exist yet: bpp-shared docs/agents/README.md and docs/handbook/README.md are missing from both the local checkout and origin/development (d40c0288); there, docs/ holds only 'superpowers'. They must land in bpp-shared before this commit is pushed, or the import and both links will point at files that don't exist.",
+        "The relative import '../bpp-shared' works only from the main checkout (/home/alex/Entwicklung/bpp/bpp-external-mail-connector). From inside a .worktrees/<name> folder it does not reach the sibling bpp-shared, so the import does not load there; the fallback link text covers that case."
+      ]
+    }
+  },
+  {
+    "label": "note:bpp-cca-connector",
+    "phase": "Notes",
+    "result": {
+      "done": [
+        "bpp-cca-connector is a .NET repo on origin/development (BPP.CcaConnector.NET/BPP.CcaConnector.NET.sln plus 6 csproj files), so it is in scope.",
+        "Created worktree /home/alex/Entwicklung/bpp/bpp-cca-connector.worktrees/shared-rules-note on branch docs/shared-rules-note from origin/development (a4a0075).",
+        "CLAUDE.md is at the repo root and had no 'Audience:' line. I put the STANDARD BLOCK at the very top, above '# CLAUDE.md — bpp-cca-connector', and used the import path @../bpp-shared/docs/agents/README.md unchanged. I left out the '---' lines around the block because I read them as markers in the brief. A leading '---' would also be parsed as YAML front matter. No existing content was removed.",
+        "README.md did not link the handbook yet. I added the line 'Shared rules and onboarding: [BPP developer handbook](...)' right after the one-sentence description under the H1.",
+        "Committed locally as e91f939 'docs: point agents and developers to the bpp-shared rules' with the Co-Authored-By trailer. Only CLAUDE.md and README.md are in it (+8 lines). The worktree is clean afterwards. Nothing was pushed.",
+        "I checked for TODOs: the only TODO lines in CLAUDE.md were already there; I added none."
+      ],
+      "commits": [
+        "bpp-cca-connector e91f939 (branch docs/shared-rules-note, worktree /home/alex/Entwicklung/bpp/bpp-cca-connector.worktrees/shared-rules-note) docs: point agents and developers to the bpp-shared rules — not pushed"
+      ],
+      "problems": [
+        "The import target does not exist yet. docs/agents/ and docs/handbook/ are on neither origin/development of bpp-shared (checked after a fetch) nor the local checkout /home/alex/Entwicklung/bpp/bpp-shared. Until bpp-shared ships these files, the @import and both links point at nothing. Claude Code's docs don't say what happens when an import target is missing.",
+        "The brief's command 'git -C <repo> worktree add ... <repo>.worktrees/shared-rules-note' resolves the relative path inside the repo. It first created bpp-cca-connector/bpp-cca-connector.worktrees/shared-rules-note. I fixed it with 'git worktree move' to the sibling folder and removed the empty folder it left behind. The main checkout status now shows only its existing untracked Directory.Build.local.props. Other agents running this brief with relative paths may have left nested worktrees in their repos.",
+        "Inside the worktree, '@../bpp-shared/...' resolves to /home/alex/Entwicklung/bpp/bpp-cca-connector.worktrees/bpp-shared, which does not exist. The import only works from the main checkout next to bpp-shared. This is expected and covered by the link fallback in the block."
+      ]
+    }
+  },
+  {
+    "label": "note:bpp-fiab-connector",
+    "phase": "Notes",
+    "result": {
+      "done": [
+        "Confirmed bpp-fiab-connector is a .NET repo on origin/development (BPP.FiabConnector.NET/BPP.FiabConnector.NET.sln plus 3 csproj). The local checkout already existed at /home/alex/Entwicklung/bpp/bpp-fiab-connector with origin https://gitlab.com/lipso/clients/brokernet/bpp-fiab-connector.git.",
+        "Created worktree /home/alex/Entwicklung/bpp/bpp-fiab-connector.worktrees/shared-rules-note on new branch docs/shared-rules-note from origin/development (8ef45bc).",
+        "CLAUDE.md is at the repo root and has no 'Audience:' line, so the STANDARD BLOCK (heading, @../bpp-shared/docs/agents/README.md import, link paragraph) went at the very top, above the existing '# CLAUDE.md: bpp-fiab-connector' title. I left out the '---' lines because I read them as delimiters of the task text. No existing content was removed.",
+        "README.md had no handbook link, so the line 'Shared rules and onboarding: [BPP developer handbook](...)' was added right after the '# BPP Fiab Connector' title.",
+        "Made one local commit 1b31a686a6c200130dd2d625b381ce54bf87eb64, 'docs: point agents and developers to the bpp-shared rules', with the Co-Authored-By trailer. Only CLAUDE.md and README.md were staged, and the worktree is clean. Nothing was pushed."
+      ],
+      "commits": [
+        "bpp-fiab-connector 1b31a686a6c200130dd2d625b381ce54bf87eb64 (branch docs/shared-rules-note, worktree /home/alex/Entwicklung/bpp/bpp-fiab-connector.worktrees/shared-rules-note, not pushed)"
+      ],
+      "problems": [
+        "The import target is missing for now. /home/alex/Entwicklung/bpp/bpp-shared/docs/agents/README.md does not exist locally, and `git ls-tree origin/development docs/agents/` in bpp-shared lists nothing (based on the last fetch; I did not fetch bpp-shared again). Until docs/agents lands on bpp-shared development, the @import and both links point at nothing.",
+        "The relative import path ../bpp-shared only works from the main checkout at /home/alex/Entwicklung/bpp/bpp-fiab-connector. From the worktree path (bpp-fiab-connector.worktrees/shared-rules-note) it would look for bpp-fiab-connector.worktrees/bpp-shared, which does not exist. This is as intended once merged, but agents working in worktrees will need the link fallback.",
+        "Block placement: the block now comes before the file's H1 title, because the task said 'very top' and the file has no Audience line. If the other repos put it after the H1, this repo will look different from them."
+      ]
+    }
+  },
+  {
+    "label": "note:bpp-chat",
+    "phase": "Notes",
+    "result": {
+      "done": [
+        "Confirmed bpp-chat is a .NET repo on origin/development (BPP.Chat.NET/BPP.Chat.NET.sln and 2 csproj files)",
+        "Created the worktree /home/alex/Entwicklung/bpp/bpp-chat.worktrees/shared-rules-note on the new branch docs/shared-rules-note, based on origin/development (242ac3d)",
+        "CLAUDE.md: put the standard 'BPP fleet rules (read first)' block at the very top. There was no Audience: line, and the file is at the repo root, so the import path is @../bpp-shared/docs/agents/README.md. No existing content was removed",
+        "README.md: added the handbook line under the '# Bpp Shared Template' title. The README had no handbook link before",
+        "Committed locally only: 4cec4af 'docs: point agents and developers to the bpp-shared rules', with the Co-Authored-By trailer. Only CLAUDE.md and README.md were staged, and the tree is clean afterwards. Nothing was pushed"
+      ],
+      "commits": [
+        "bpp-chat 4cec4af (branch docs/shared-rules-note, worktree /home/alex/Entwicklung/bpp/bpp-chat.worktrees/shared-rules-note) — not pushed"
+      ],
+      "problems": [
+        "The import target is not there yet: /home/alex/Entwicklung/bpp/bpp-shared/docs/agents/README.md does not exist in the local bpp-shared checkout, and 'git ls-tree origin/development docs/agents/ docs/handbook/' in bpp-shared lists nothing. I did not fetch bpp-shared first, so this is based on the local origin/development ref. Until the bpp-shared docs land, the @import and both links point at nothing. Push this commit only after they land",
+        "The @../bpp-shared import resolves only from the main checkout /home/alex/Entwicklung/bpp/bpp-chat. From inside the worktree it resolves to bpp-chat.worktrees/bpp-shared, which does not exist. This is expected with the standard block, and the text in the block covers it by pointing to the link"
+      ]
+    }
+  },
+  {
+    "label": "note:bpp-hora-connector",
+    "phase": "Notes",
+    "result": {
+      "done": [
+        "bpp-hora-connector had no local checkout, so I cloned it from https://gitlab.com/lipso/clients/brokernet/bpp-hora-connector.git (same URL form as bpp-file) to /home/alex/Entwicklung/bpp/bpp-hora-connector.",
+        "Confirmed it is a .NET repo on origin/development: BPP.HoraConnector.NET/BPP.HoraConnector.NET.sln plus the API and API.Tests csproj files.",
+        "Created the worktree /home/alex/Entwicklung/bpp/bpp-hora-connector.worktrees/shared-rules-note on branch docs/shared-rules-note, based on origin/development (acca488).",
+        "CLAUDE.md is at the repo root and had no 'Audience:' line. I put the standard block at the very top, followed by a '---' separator, with the import line '@../bpp-shared/docs/agents/README.md'. This matches the layout in the bpp-arag-connector sibling commit. No existing content was removed.",
+        "README.md did not link the handbook yet. I added the line 'Shared rules and onboarding: [BPP developer handbook](...)' right after the '# bpp-hora-connector' title.",
+        "Made one local commit with only CLAUDE.md and README.md staged (8 + 2 lines). Nothing was pushed."
+      ],
+      "commits": [
+        "bpp-hora-connector 2d3c60a (branch docs/shared-rules-note, worktree /home/alex/Entwicklung/bpp/bpp-hora-connector.worktrees/shared-rules-note): docs: point agents and developers to the bpp-shared rules"
+      ],
+      "problems": [
+        "The import target does not exist yet. /home/alex/Entwicklung/bpp/bpp-shared/docs/agents/README.md is missing in the local bpp-shared checkout (on development), and that checkout's docs/ folder holds only 'superpowers'. The file appears only in commits on other refs (for example 3c75cec2), and bpp-shared has a 'docs-handbook' worktree. My guess (not checked) is that docs/agents and docs/handbook are not on bpp-shared origin/development yet. If so, the @import and both GitLab links stay dead until that lands, so bpp-shared should go to dev before these repo commits.",
+        "The '@../bpp-shared/...' path only resolves from the main checkout (/home/alex/Entwicklung/bpp/bpp-hora-connector/CLAUDE.md). From a worktree under bpp-hora-connector.worktrees/<name>/ it points to a folder that does not exist. In that case the written fallback ('open the link') is what the agent has to rely on."
+      ]
+    }
+  },
+  {
+    "label": "note:bpp-cheggnet-connector",
+    "phase": "Notes",
+    "result": {
+      "done": [
+        "Checked that bpp-cheggnet-connector is a .NET repo on origin/development: it has BPP.Cheggnet.NET/BPP.Cheggnet.NET.sln and 7 csproj files.",
+        "Created the worktree /home/alex/Entwicklung/bpp/bpp-cheggnet-connector.worktrees/shared-rules-note on the new branch docs/shared-rules-note, based on origin/development at e78914e.",
+        "Put the STANDARD BLOCK at the very top of /home/alex/Entwicklung/bpp/bpp-cheggnet-connector.worktrees/shared-rules-note/CLAUDE.md, above the existing '# CLAUDE.md — bpp-cheggnet-connector' heading. The file had no 'Audience:' line, and no existing content was removed. CLAUDE.md is at the repo root, so the import path stays '@../bpp-shared/docs/agents/README.md'.",
+        "Added the handbook line to /home/alex/Entwicklung/bpp/bpp-cheggnet-connector.worktrees/shared-rules-note/README.md, right after the H1 title. The README did not link the handbook before; it only had a general bpp-shared link.",
+        "Staged only CLAUDE.md and README.md and made one local commit, d5a02e1 'docs: point agents and developers to the bpp-shared rules', with the Co-Authored-By trailer. The worktree is clean afterwards. Nothing was pushed."
+      ],
+      "commits": [
+        "bpp-cheggnet-connector d5a02e1 (branch docs/shared-rules-note, worktree /home/alex/Entwicklung/bpp/bpp-cheggnet-connector.worktrees/shared-rules-note) docs: point agents and developers to the bpp-shared rules - not pushed"
+      ],
+      "problems": [
+        "The import target is missing right now. /home/alex/Entwicklung/bpp/bpp-shared, which is on development, has no docs/agents/ folder, and `git ls-tree origin/development docs/agents/` lists nothing either (local ref, not re-fetched). Until the bpp-shared docs/agents rollout lands on development, '@../bpp-shared/docs/agents/README.md' points at a file that does not exist, and so do the two GitLab links. Claude Code's docs do not say what happens when an import target is missing. Make sure the bpp-shared change is merged before pushing these commits.",
+        "The '../bpp-shared' import only works from the main checkout at ~/Entwicklung/bpp/bpp-cheggnet-connector. In a worktree under bpp-cheggnet-connector.worktrees/ the path points at the missing bpp-cheggnet-connector.worktrees/bpp-shared, so agents working in worktrees will fall back to the link text. That is expected from the block's wording.",
+        "Assumption: I read 'very top' literally, so the block sits above the existing H1 title of CLAUDE.md. The README line is in English, as specified, but the rest of that README is in German."
+      ]
+    }
+  },
+  {
+    "label": "note:bpp-stella",
+    "phase": "Notes",
+    "result": {
+      "done": [
+        "bpp-stella is a .NET repo on origin/development (BPP.Stella.NET/BPP.Stella.NET.sln plus 3 csproj).",
+        "Created worktree /home/alex/Entwicklung/bpp/bpp-stella.worktrees/shared-rules-note on new branch docs/shared-rules-note from origin/development (0754971).",
+        "CLAUDE.md: put the STANDARD BLOCK at the very top. There was no 'Audience:' line, and no existing content was removed. CLAUDE.md is at the repo root, so @../bpp-shared/docs/agents/README.md is the right relative path.",
+        "README.md: added the handbook line after the '# BPP Stella Microservice' title. The README had no handbook link before.",
+        "Committed locally: 91accd4 'docs: point agents and developers to the bpp-shared rules' (CLAUDE.md +6, README.md +2) with the Co-Authored-By trailer. Not pushed. Working tree is clean."
+      ],
+      "commits": [
+        "bpp-stella 91accd4 (branch docs/shared-rules-note, worktree /home/alex/Entwicklung/bpp/bpp-stella.worktrees/shared-rules-note) - docs: point agents and developers to the bpp-shared rules"
+      ],
+      "problems": [
+        "The import target bpp-shared/docs/agents/README.md does not exist yet. It is missing from the local checkout /home/alex/Entwicklung/bpp/bpp-shared, and 'git ls-tree origin/development docs/agents/' (on the last-fetched ref, without a new fetch) returned nothing. Until that file lands on bpp-shared development, the @import and both links point at nothing. Push bpp-shared first.",
+        "The command in the brief, 'git -C <repo> worktree add ... <repo>.worktrees/...', resolves the relative path inside the repo, so the worktree first landed at bpp-stella/bpp-stella.worktrees/shared-rules-note. I moved it with 'git worktree move' to the sibling .worktrees folder and removed the empty folder it left behind. Other repo agents using the same command with a relative path will hit the same thing."
+      ]
+    }
+  },
+  {
+    "label": "note:bpp-push",
+    "phase": "Notes",
+    "result": {
+      "done": [
+        "bpp-push is a .NET repo on origin/development: BPP.Push.NET/BPP.Push.NET.sln plus 2 csproj files",
+        "Created worktree /home/alex/Entwicklung/bpp/bpp-push.worktrees/shared-rules-note on branch docs/shared-rules-note from origin/development (b2e972e). The first `worktree add` put it inside the repo because a relative path given with `git -C` is resolved from the repo; moved it with `git worktree move`.",
+        "CLAUDE.md is at the repo root and has no Audience line, so the standard block went at the very top (lines 1-6) with the ../bpp-shared path unchanged. Existing content is untouched. The '---' lines in the brief were read as block boundaries and left out.",
+        "README.md: added the handbook line under the H1. The README had no handbook link before.",
+        "Committed locally, not pushed: f30fbf597411de4370562af65975786e66201020 'docs: point agents and developers to the bpp-shared rules' with the Co-Authored-By trailer. Only CLAUDE.md and README.md changed (+8 lines) and the worktree is clean."
+      ],
+      "commits": [
+        "bpp-push /home/alex/Entwicklung/bpp/bpp-push.worktrees/shared-rules-note docs/shared-rules-note f30fbf597411de4370562af65975786e66201020"
+      ],
+      "problems": [
+        "Checked 2026-12-09: docs/agents/README.md and docs/handbook/README.md are not on bpp-shared origin/development yet. They exist only on the local bpp-shared branch docs/dotnet-handbook (tip 3c75cec2), which has no remote ref according to ls-remote. The GitLab links in the block will 404, and the @ import will not resolve, until that branch lands on development. Push bpp-shared before (or together with) this commit after the go.",
+        "The @../bpp-shared import resolves only from the main checkout /home/alex/Entwicklung/bpp/bpp-push. From a worktree under bpp-push.worktrees/ it points to bpp-push.worktrees/bpp-shared, which does not exist, so the fallback link text applies there. This is expected from the block design and not a defect in this commit."
+      ]
+    }
+  },
+  {
+    "label": "note:bpp-shared-template",
+    "phase": "Notes",
+    "result": {
+      "done": [
+        "Checked that bpp-shared-template is a .NET repo on origin/development: it has BPP.Shared.Template.NET.sln and its csproj files. The local checkout was already at /home/alex/Entwicklung/bpp/bpp-shared-template (remote https://gitlab.com/lipso/clients/brokernet/templates/bpp-shared-template.git).",
+        "Created the worktree /home/alex/Entwicklung/bpp/bpp-shared-template.worktrees/shared-rules-note on branch docs/shared-rules-note, starting from origin/development (62414f3).",
+        "CLAUDE.md: put the standard 'BPP fleet rules (read first)' block at the very top, with the @../bpp-shared/docs/agents/README.md import and both links. The CLAUDE.md is at the repo root, so the relative path is correct. There was no 'Audience:' line. I used no '---' separators, like bpp-auth and bpp-cca-connector.",
+        "Template extra: the template has no {{placeholder}} or scaffold files. A new service is a plain clone, so it inherits the root CLAUDE.md and README.md as they are. I added a note under the intro: keep the fleet-rules block at the top when rewriting CLAUDE.md for the new service. I also added a README 'New-service checklist' item: CLAUDE.md still starts with the block and the README keeps the handbook link. The existing placeholders (TODO markers and '// pls add ...' comments in Program.cs) are untouched.",
+        "CLAUDE.md: replaced the shared-version bot claim. It now says BppSharedVersion is 'usually bumped fleet-wide with the `bpp-bump-shared-version` skill; a consumer MR may bump it by hand'.",
+        "CLAUDE.md 'Coding conventions': the pointer to the full conventions now goes to the bpp-shared agent recipes (docs/agents/, entry page imported above) instead of the 'bpp-backend CLAUDE.md'. Those recipes are being removed from bpp-backend in this rollout.",
+        "README.md: added the line 'Shared rules and onboarding: [BPP developer handbook](...docs/handbook/README.md).' under the title. The README did not link the handbook before.",
+        "Staged only CLAUDE.md and README.md and made one local commit. NOT pushed. Worktree is clean. Worktree: /home/alex/Entwicklung/bpp/bpp-shared-template.worktrees/shared-rules-note"
+      ],
+      "commits": [
+        "bpp-shared-template 6bb4370 docs: point agents and developers to the bpp-shared rules (branch docs/shared-rules-note, worktree /home/alex/Entwicklung/bpp/bpp-shared-template.worktrees/shared-rules-note, local only, not pushed)"
+      ],
+      "problems": [
+        "PROJECT.md in bpp-shared-template still says 'The shared-version bot keeps `<BppSharedVersion>` up to date automatically.' (Goals section). The task allowed only CLAUDE.md and README.md in the commit, so I left it. It needs the same rewording in a follow-up, or in this commit if the orchestrator allows it.",
+        "PROJECT.md 'When to use it' step 4 and 'Where to look' still point to the 'bpp-backend CLAUDE.md' for the full conventions. I left them for the same reason.",
+        "docs/agents/README.md and docs/handbook/README.md do not exist yet on bpp-shared origin/development. They exist only on the local unpushed branch docs/dotnet-handbook (3c75cec2). Until that branch merges, the @import target is missing in a development checkout and both GitLab links return 404. Push or merge bpp-shared first."
+      ]
+    }
+  },
+  {
+    "label": "note:bpp-agent",
+    "phase": "Notes",
+    "result": {
+      "done": [
+        "Confirmed bpp-agent is a .NET repo on origin/development (BPP.Agent.NET/BPP.Agent.NET.sln plus csproj files).",
+        "Created a worktree at /home/alex/Entwicklung/bpp/bpp-agent.worktrees/shared-rules-note on new branch docs/shared-rules-note from origin/development (4bf7d2ed).",
+        "CLAUDE.md: put the standard 'BPP fleet rules (read first)' block at the very top, above '# CLAUDE.md — bpp-agent'. The file has no 'Audience:' line. Nothing existing was removed.",
+        "README.md: added the handbook line right after the H1. The README had no handbook link before.",
+        "Committed locally: 691a4e67 'docs: point agents and developers to the bpp-shared rules', with the Co-Authored-By trailer. Only CLAUDE.md and README.md are in it. Nothing was pushed."
+      ],
+      "commits": [
+        "bpp-agent 691a4e67 (branch docs/shared-rules-note, worktree /home/alex/Entwicklung/bpp/bpp-agent.worktrees/shared-rules-note, not pushed)"
+      ],
+      "problems": [
+        "The link targets don't exist yet. Neither docs/agents/README.md nor docs/handbook/README.md is in bpp-shared's local origin/development ref (I didn't fetch bpp-shared first), and the files aren't in the local /home/alex/Entwicklung/bpp/bpp-shared checkout either. The '@../bpp-shared/docs/agents/README.md' import loads nothing and both GitLab links 404 until those docs reach bpp-shared development. Push bpp-shared first.",
+        "The '@../bpp-shared/...' import resolves relative to CLAUDE.md. It works from the main checkout /home/alex/Entwicklung/bpp/bpp-agent but not from a worktree under bpp-agent.worktrees/, where it points at the missing /home/alex/Entwicklung/bpp/bpp-agent.worktrees/bpp-shared. The text fallback (open the link) covers this case.",
+        "I placed the block above the existing H1 title because the task said 'very top'. If you want the H1 to stay first, the block could go right under it instead."
+      ]
+    }
+  },
+  {
+    "label": "note:bpp-mac-monitor",
+    "phase": "Notes",
+    "result": {
+      "done": [
+        "bpp-mac-monitor is a .NET repo: origin/development (0b7a293) has BPP.MacMonitor.NET/BPP.MacMonitor.NET.sln and two csproj files.",
+        "Created worktree /home/alex/Entwicklung/bpp/bpp-mac-monitor.worktrees/shared-rules-note on new branch docs/shared-rules-note from origin/development.",
+        "CLAUDE.md: added the STANDARD BLOCK at the very top, above the existing '# bpp-mac-monitor — repo rules' heading. The file had no 'Audience:' line, and no existing content was removed. CLAUDE.md is at the repo root, so the import path stays @../bpp-shared/docs/agents/README.md.",
+        "README.md: added the handbook line right after the H1. The README did not link the handbook before.",
+        "Committed locally: b7ec1f6f2cda2992db23a8d5c0eb855b0f73ba9b 'docs: point agents and developers to the bpp-shared rules' with the Co-Authored-By trailer. Only CLAUDE.md and README.md changed (+8 lines). Nothing was pushed. The branch is 1 commit ahead of origin/development."
+      ],
+      "commits": [
+        "bpp-mac-monitor b7ec1f6f2cda2992db23a8d5c0eb855b0f73ba9b (branch docs/shared-rules-note, worktree /home/alex/Entwicklung/bpp/bpp-mac-monitor.worktrees/shared-rules-note, not pushed)"
+      ],
+      "problems": [
+        "The import and link targets are not on bpp-shared development yet. The local bpp-shared checkout is on development and has no docs/agents/README.md. git log --all shows docs/agents/README.md and docs/handbook/README.md only in unmerged branch commits (for example dd460e67, 94cc8370, e8d91b03, 3c75cec2). Until those land on development, both GitLab links will 404 and the @ import will find nothing. Push the bpp-shared docs before this commit.",
+        "The @../bpp-shared import resolves only from the main checkout (/home/alex/Entwicklung/bpp/bpp-mac-monitor). It does not resolve from this worktree, which is two levels deep, so ../bpp-shared does not exist there. This is expected and comes from the standard block's design."
+      ]
+    }
+  },
+  {
+    "label": "check",
+    "phase": "Check",
+    "result": {
+      "issues": [
+        "ALL 17 + pilot bpp-file: the import target ../bpp-shared/docs/agents/README.md does NOT exist yet on bpp-shared origin/development or in the local main checkout /home/alex/Entwicklung/bpp/bpp-shared (on development). It exists only on the unpushed pilot branch docs/dotnet-handbook (3c75cec2). On the go, bpp-shared must reach development and the local checkout must be pulled before the import can load. Until then every repo falls back to the GitLab link text, and that link (blob/development/docs/agents/README.md) is a 404 until bpp-shared merges. Push bpp-shared first.",
+        "ALL repos, worktree sessions: from <repo>.worktrees/<name>/CLAUDE.md, '@../bpp-shared/...' resolves to /home/alex/Entwicklung/bpp/<repo>.worktrees/bpp-shared/..., which never exists. Only sessions in the main checkout /home/alex/Entwicklung/bpp/<repo>/ get the import. Worktree sessions (the usual flow on this machine) rely only on the fallback sentence. This matches the side agent's caveat, but nothing in the block or the template says so.",
+        "bpp-ccc-connector: the block is not at the very top. It sits at line 3, after the existing '# CLAUDE.md — bpp-ccc-connector' heading (no 'Audience:' line, so per spec it should be line 1). Wording is identical; only the position differs.",
+        "bpp-backend, bpp-arag-connector, bpp-hora-connector: a '---' separator line was added after the block. The other 14 repos and the bpp-file pilot have none. The block wording is identical in all 18 files, so this is only a formatting difference.",
+        "bpp-shared-template (nit, scope): besides the block, the commit rewrites two existing sentences. The 'documented in the bpp-backend CLAUDE.md' pointer now points to the bpp-shared docs/agents recipes, and 'bumped automatically by the shared-version bot' became the bpp-bump-shared-version skill wording. It also adds a 'keep the block' note and a README checklist item. These fit 'integrate the template into our flow', but they go beyond the 'never remove existing content' rule for this step.",
+        "bpp-file pilot (nit, scope): commit ec04829 also deletes the 4-line 'Shared agent recipes ... docs/agents/ ... this file wins' bullet, which the import now covers. The block's 'Rules in this file win' keeps the 'repo wins' rule, so nothing is lost, but the commit removes existing content. The README.md is unchanged in this commit because it already links the handbook (1 link found).",
+        "bpp-shared pilot import target (nit): docs/agents/README.md is compact (106 lines, 9616 bytes, about 2.4k tokens, no '@' so no nested imports) and mostly self-contained: 15 core rules, a task-to-page table, skills, repo differences. Its relative links (coding-rules.md, ../handbook/...) do not resolve from the importing repo. The page says so and gives the sibling path and GitLab URL. Its 'Repo differences' table has no rows for bpp-chat, bpp-push, bpp-stella, bpp-cheggnet-connector, bpp-agent or bpp-mac-monitor; it sends readers to maintaining.md instead."
+      ],
+      "ready": [
+        "Commits: each of the 17 worktrees <repo>.worktrees/shared-rules-note is exactly 1 commit ahead of, and 0 behind, origin/development, all titled 'docs: point agents and developers to the bpp-shared rules' with the trailer 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'. Repos: bpp-backend 70ea7cf8b, bpp-auth 398aad0, bpp-vera-connector d865de8, bpp-arag-connector 6a350ed, bpp-external-mail-connector 16a1c9a, bpp-id-austria-connector 664b9fd, bpp-cca-connector e91f939, bpp-ccc-connector af3fbb7, bpp-fiab-connector 1b31a68, bpp-hora-connector 2d3c60a, bpp-shared-template 6bb4370, bpp-chat 4cec4af, bpp-push f30fbf5, bpp-cheggnet-connector d5a02e1, bpp-stella 91accd4, bpp-agent 691a4e67, bpp-mac-monitor b7ec1f6.",
+        "Files: every one of the 17 commits changes only CLAUDE.md and README.md, both at the repo root. The template commit changes no other scaffold file. No appsettings or other secrets file is touched.",
+        "Pilots: /home/alex/Entwicklung/bpp/bpp-file.worktrees/docs-readme-pilot has commit ec04829 as the single new commit on top of the pilot branch (CLAUDE.md only), with the block placed after the 'Audience:' line. /home/alex/Entwicklung/bpp/bpp-shared.worktrees/docs-handbook has commit 3c75cec2 on top of its branch (docs/agents/README.md and maintaining.md). No block was added to bpp-shared's own CLAUDE.md.",
+        "Block: the 5-line block text is byte-identical in all 18 CLAUDE.md files. The import line is '@../bpp-shared/docs/agents/README.md', on its own line and not inside backticks or a code fence. From the main checkout /home/alex/Entwicklung/bpp/<repo>/CLAUDE.md it resolves to /home/alex/Entwicklung/bpp/bpp-shared/docs/agents/README.md, the correct sibling path (the file itself is pending; see issues).",
+        "README: all 17 READMEs have exactly one handbook link, and the bpp-file pilot already had one.",
+        "Nothing pushed: git status -sb shows only '[ahead N]' against origin/development. ls-remote finds no docs/shared-rules-note branch on the remote, checked for all 17 in the loop and re-checked for bpp-backend, bpp-agent and bpp-mac-monitor. ls-remote also finds no docs/readme-pilot (bpp-file) or docs/dotnet-handbook (bpp-shared) branch on the remote."
+      ]
+    }
+  },
+  {
+    "label": "fix",
+    "phase": "Check",
+    "result": {
+      "done": [
+        "Worktree caveat fixed in all 18 CLAUDE.md files (the 17 shared-rules-note worktrees and the bpp-file pilot worktree /home/alex/Entwicklung/bpp/bpp-file.worktrees/docs-readme-pilot). The block sentence now reads: 'The import above loads them only when bpp-shared is checked out next to this repo's main checkout; it does not load in a git worktree (for example `<repo>.worktrees/<name>/`), because the relative path then points next to the worktree. If it did not load, open the link and read it before coding.' The block is identical in all 18 files again.",
+        "bpp-ccc-connector: the block moved to line 1, above the existing '# CLAUDE.md — bpp-ccc-connector' heading. Nothing else changed.",
+        "bpp-backend, bpp-arag-connector, bpp-hora-connector: removed the '---' separator the rollout added after the block. Counting '^---$' lines gives the same number as the parent commit: backend 16, arag 12, hora 1.",
+        "Each worktree got one new local commit that touches only CLAUDE.md, with the message 'docs: say the bpp-shared import does not load in worktrees' and the Co-Authored-By trailer. All 18 trees are clean. Nothing was pushed. I did no amend, rebase, reset or stash.",
+        "No change, on purpose: the bpp-shared-template scope nit. The extra edits (recipes pointer, bump-skill wording, 'keep the block' note, checklist item) are what the user asked for with 'integrate the template into our flow'. Also no change for the bpp-file pilot nit, because the removed bullet is covered by the block and amending is not allowed."
+      ],
+      "commits": [
+        "bpp-file.worktrees/docs-readme-pilot 5bef79e",
+        "bpp-agent 546c47b4",
+        "bpp-arag-connector ad50389",
+        "bpp-auth 54871c4",
+        "bpp-backend cc99ee30b",
+        "bpp-cca-connector 041369d",
+        "bpp-ccc-connector ddb6a12",
+        "bpp-chat 8bd500c",
+        "bpp-cheggnet-connector abbaafe",
+        "bpp-external-mail-connector fe4b1df",
+        "bpp-fiab-connector bb70daf",
+        "bpp-hora-connector fe30233",
+        "bpp-id-austria-connector d1949ee",
+        "bpp-mac-monitor 783d38d",
+        "bpp-push e0c2b63",
+        "bpp-shared-template 86fa93c",
+        "bpp-stella 26cfca6",
+        "bpp-vera-connector fb1bd54"
+      ],
+      "problems": [
+        "Not fixable without the go: the import target docs/agents/README.md exists only on the unpushed bpp-shared branch docs/dotnet-handbook (3c75cec2). Until that branch reaches development, the GitLab fallback link is a 404. After the push, the local /home/alex/Entwicklung/bpp/bpp-shared checkout must be pulled before the import loads. On the go, push bpp-shared first, then the 18 repos.",
+        "In bpp-ccc-connector, bpp-backend, bpp-arag-connector and bpp-hora-connector, the new commit message only names the worktree note. It also contains the block move (ccc) and the separator removal (the other three).",
+        "Not done, nit: the 'Repo differences' table in bpp-shared docs/agents/README.md has no rows for bpp-chat, bpp-push, bpp-stella, bpp-cheggnet-connector, bpp-agent or bpp-mac-monitor. Filling them would mean guessing each repo's differences, so I left the docs-handbook worktree unchanged."
+      ]
+    }
+  }
+]
