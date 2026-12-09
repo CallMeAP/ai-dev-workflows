@@ -33,7 +33,8 @@ Tempo `tempotempo`, Mimir `mimirmimir`. Access goes through `/api/datasources/pr
 ## Coverage — check it before concluding anything
 
 - Run `labels` first. A stage or service missing from it has **no telemetry**, so a 0 there proves nothing.
-  - As of 2026-11-09: development and staging only, no main/prod.
+  - As of 2026-12-09: development, staging and main (plus `mac`). On main, 10 services logged in the last 24 h;
+    a service with no lines on a stage in a `count` per `service_name` has no telemetry there.
   - Staging starts on 2026-11-09 (~10:35 UTC), and it covers fewer services than Loki.
 - Not exported at all: jsreport and bpp-js-report-connector.
 - Mimir holds only the telemetry stack's own metrics, not service memory or CPU.

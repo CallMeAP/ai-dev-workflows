@@ -1,6 +1,6 @@
 ---
 name: bpp-create-mr
-description: Use when turning current local work in a BPP .NET repo into a reviewed merge request — phrases like "create an MR", "open a merge request for my changes", "MR my pending work", "push this and make an MR", "create MR and run unit tests". Auto-branches off a protected branch, commits unstaged work, pushes, creates a GitLab MR targeting development assigned to yourself with the repo's reviewer (backend/.NET apittrich; Angular/frontend and bpp-cypress: GitLabDuo only, chaslauer only on user confirm), checks bpp-cypress for impacted specs (linked bpp-cypress MR when needed), runs unit tests, and pings when ready for an e2e run. Then watches the MR's Qodana job and GitLab Duo review: auto-fixes findings the MR introduced, fixes overlooked pre-existing ones when local and safe, replies to and resolves fixed Duo threads, and posts one MR comment explaining every Qodana finding left unfixed. Also use to re-run the watchers after undrafting an MR ("watch duo findings", "handle duo review").
+description: Use when turning local work in a BPP repo into a reviewed merge request — phrases like "create an MR", "open a merge request for my changes", "MR my pending work", "push this and make an MR", "create MR and run unit tests", "watch duo findings", "handle duo review". Branches, commits, pushes and opens the MR to development with the repo's reviewer and labels, checks bpp-cypress impact, runs unit tests, then watches Qodana and GitLab Duo and fixes, answers and resolves their findings.
 ---
 
 # bpp-create-mr
@@ -195,9 +195,9 @@ fi
 # "+" adds: a bare --reviewer replaces the list and drops the auto-requested GitLabDuo.
 if [ -n "$REVIEWER" ]; then glab mr update "$IID" -R "$PROJ" --assignee "$ME" --reviewer "+$REVIEWER"; else glab mr update "$IID" -R "$PROJ" --assignee "$ME"; fi
 
-# Group label work-ap: lists all misc MRs in one place (not on promotions). bpp-agent MRs additionally
-# keep the label bpp-agent, so they can be reviewed as one group (user decision 2026-11-20, train done).
-ADD=work-ap; case "$PROJ" in */bpp-agent) ADD=work-ap,bpp-agent;; esac
+# Group label work-ap: lists all misc MRs in one place (not on promotions).
+# bpp-agent MRs get ONLY the label bpp-agent, no work-ap (user decision 2026-11-30).
+ADD=work-ap; case "$PROJ" in */bpp-agent) ADD=bpp-agent;; esac
 glab api --method PUT "/projects/$(printf %s "$PROJ" | sed 's#/#%2F#g')/merge_requests/$IID" -f add_labels=$ADD >/dev/null
 ```
 
@@ -555,7 +555,7 @@ Fixes follow 9d's loop: edit only the flagged site, build, unit tests, `git add 
 | Push | `git push -u origin <branch>` |
 | Existing MR? | `glab api .../merge_requests?state=opened&source_branch=<b>&target_branch=development` |
 | Create MR | `glab api --method POST "/projects/<enc>/merge_requests" -f source_branch=… -f target_branch=development -f title=…` |
-| Label | `add_labels=work-ap` on every MR (not promotions); bpp-agent MRs also get `bpp-agent` |
+| Label | `add_labels=work-ap` on every MR (not promotions); bpp-agent MRs get ONLY `bpp-agent` |
 | Cypress impact (every MR) | `git -C ~/Entwicklung/bpp/bpp-cypress grep -n -F -f <patterns> origin/development -- cypress config`; hit/new UI → linked MR, same branch, `work-ap`, no human reviewer (chaslauer only on user confirm), `cy:run:local -- --spec …` (step 6c) |
 | Guide (DTO/API change) | `bpp-endpoint-migration-guides`, folder `<repo>/`, direct push to `main`, no MR (step 6b) |
 | Set assignee+reviewer (always follow up) | `glab mr update <iid> -R lipso/clients/brokernet/<repo> --assignee <me> --reviewer +apittrich` on .NET repos only (`+` keeps GitLabDuo); UI/cypress: no human reviewer unless the user confirms chaslauer |

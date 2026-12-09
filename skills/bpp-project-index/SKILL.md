@@ -1,6 +1,6 @@
 ---
 name: bpp-project-index
-description: Use when user mentions any BPP project (bpp-backend, bpp-auth, bpp-shared, bpp-stella, bpp-chat, bpp-file, bpp-push, bpp-mail, bpp-document-analysis, bpp-vera-connector, bpp-js-report-connector), a frontend (brokernet-cockpit-ui, bpp-stella-ui / go-stella, formerly brokernet-app), or legacy Brokernet (old-brokernet, brokernet-backend, backend-* modules like backend-claim/customer/servo/polizzierung), asks for the path/location of a BPP/Brokernet repo or module on this machine, or asks to refresh/audit the index — "refresh project index", "is the index complete", "which repos are not checked out locally", "missing local checkouts", "clone the missing repos". Also the fleet locator every other bpp-* skill routes its repo discovery through — it owns the GitLab group listing, the `bpp/repos.md` cross-check, the always-exclude list and the local-checkout map, and publishes them as `~/.claude/bpp-fleet/manifest.tsv`.
+description: Use when the user names a BPP or Brokernet repo or module (bpp-backend, bpp-shared, bpp-stella, bpp-vera-connector, brokernet-cockpit-ui, bpp-stella-ui / go-stella, old-brokernet, backend-* modules) or asks where one is on this machine, or to refresh or audit the index — "refresh project index", "is the index complete", "which repos are not checked out locally", "clone the missing repos". Also the fleet locator the other bpp-* skills use; it publishes ~/.claude/bpp-fleet/manifest.tsv.
 ---
 
 # BPP / Brokernet fleet index

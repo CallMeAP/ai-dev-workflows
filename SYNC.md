@@ -51,6 +51,16 @@ Commit in a temporary worktree off `origin/main`, never in the mirror checkout i
 refspec. Exception: another developer's skill under `personal-workflows/<owner>/` still goes as a `docs/*` branch +
 MR reviewed by its owner. See **Scope** above for what is excluded.
 
+**Henry overlay (user decision 2026-12-09).** The mirror's `bpp/skills/<name>/` is the shared copy, maintained here
+and synced as above. Henry (the job hub on chaslauer's Mac mini) keeps Henry-only changes (Mac, Homebrew, Keychain,
+hub infra) in the mirror's `henry/skills/<name>/`, only for skills he changes; `install.sh` with
+`SKILLS_OVERLAY=henry/skills` renders those files on top of the shared copy. Each copy names the other in its
+`README.md`. Nothing here ever writes `henry/skills/` (Henry exports `henry/` from `~/claude-monitor` with
+`rsync --delete`), and nothing copies an overlay over a shared, canonical or live copy: `sync-my-skills` shows
+overlays and Henry commits to `bpp/skills/` as a diff, the user picks the generic hunks, and only those are merged.
+Every sync also checks mirror → local drift (mirror `origin/main` rendered back vs live, personal mirror copies vs
+canonical) before copying anything.
+
 **Manual convention:** nothing auto-syncs. Any agent or human editing one
 side must mirror the change to the other before finishing.
 

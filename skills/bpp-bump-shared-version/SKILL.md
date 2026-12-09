@@ -1,6 +1,6 @@
 ---
 name: bpp-bump-shared-version
-description: Use when bumping the BPP.Shared.NET package version across all BPP .NET repos — phrases like "bump bpp-shared", "update shared version", "sync bpp-shared across repos", "release shared package", "pull latest bpp-shared everywhere". Fetches the newest package by `created_at` from the GitLab registry via `glab` (scheme-agnostic — never filters on a `-development` suffix), discovers ALL consumer repos GitLab-side (`bpp-*` repos whose `BPP.*/Directory.Build.props` contains `<BppSharedVersion>`), bumps locally cloned repos via pull→rewrite→commit→push and uncloned repos via a direct GitLab API commit. Unrelated local changes don't block a bump (that repo is bumped via the API commit instead); off-branch local clones are bumped via the API too (user 2026-12-01); skips repos whose props file itself is dirty, repos a shared MR's rollout notes keep for their own MR, and already-current repos.
+description: Use when bumping the BPP.Shared.NET package version across all BPP .NET repos — phrases like "bump bpp-shared", "update shared version", "sync bpp-shared across repos", "release shared package", "pull latest bpp-shared everywhere". Takes the newest package from the GitLab registry, finds every consumer repo with a <BppSharedVersion> in GitLab, and bumps local clones by commit and push, the rest (and dirty or off-branch clones) by a GitLab API commit. Skips repos that are current, whose props file is dirty, or that a shared MR keeps for its own MR.
 ---
 
 # BPP: Bump bpp-shared version across all .NET repos

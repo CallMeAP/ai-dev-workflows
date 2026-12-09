@@ -23,7 +23,7 @@ Phases, in order:
 | # | Phase | What happens |
 |---|---|---|
 | 0 | Skill update | switch `BPP_RELEASE_SKILL_UPDATE` (`on`, `off` or `report`, default `on`). `on`: every run pulls + installs the skills mirror; only changed skills this run uses get a critic diff review first. `off`: no pull, no install, the report says "skill update off". `report`: pulls into a temp clone and lists which used skills differ, never installs |
-| 1 | Preflight | glab auth + Maintainer rights, dotnet, psql, secrets of both databases readable (with a timeout), disk, lock, previous state; health + deploy baseline: halt **before any write** if a release repo's endpoint is unhealthy or its last staging deploy failed (`lib/health-map.sh`) |
+| 1 | Preflight | glab auth + merge rights on the protected `staging` branch, dotnet, psql, secrets of both databases readable (with a timeout), disk, lock, previous state; health + deploy baseline: halt **before any write** if a release repo's endpoint is unhealthy or its last staging deploy failed (`lib/health-map.sh`) |
 | 2 | Pull | `bpp-pull-all-dev`; halt if bpp-shared or bpp-backend were skipped |
 | 3 | Shared state | newest `BPP.Shared.NET` package → its bpp-shared commit; record the pre-move SHA, then checkout; pending migrations for dev + staging; record each repo's `development` head; pending document analysis migrations for dev + staging at the `development` head of bpp-document-analysis; halts when a pending migration is named in an "Open rollout order" note of bpp-shared `CLAUDE.md` (at that commit), unless `args.ack` names every such migration id |
 | 4 | Local migrate | `lib/migrate-stage.sh local`, then `lib/migrate-stage.sh local --db document-analysis` |
@@ -329,7 +329,9 @@ Mac mini (the colleague who installs it ticks every line; the VM needs the lines
 - [ ] Local Postgres with a `bpp` DB for phase 4 (`migrate-stage.sh local`); its login must also fit the
       document analysis migrator's `appsettings.json`, which creates `bpp_document_analysis` there.
 - [ ] GitLab NuGet auth works for `dotnet run` of the bpp-shared and the bpp-document-analysis DbMigrator.
-- [ ] The glab identity is **Maintainer** in every promoted repo (`staging` merge/push needs it).
+- [ ] The glab identity may merge into `staging` in every promoted repo: its role meets the branch protection's
+  "Allowed to merge" level (Developer is enough where that is "Developers + Maintainers"; Maintainer is not
+  required, because the run never pushes `staging`).
 - [ ] The same `~/Entwicklung/bpp` checkouts exist (`bpp-project-index` → missing local checkouts).
 - [ ] Saved workflow copied to `~/.claude/workflows/`; no hard-coded home paths in the skills used.
 - [ ] `bash "$HOME/.claude/skills/bpp-release-staging/tests/run.sh"` passes.

@@ -47,8 +47,8 @@ cannot tell you when a failure started further back than that.
    - **Kestrel 5xx/503:** the app is up but its readiness check is failing (DB, Redis). Check `/health/ready`.
    - **`[RESPONSE_TIME]` only:** the threshold is too tight. Compare with the `Losen resp-time` commits in brokernet-traefik.
 4. **Read logs:**
-   - development and staging logs are in Loki (Grafana token `~/.grafana_telemetry_lipsum`, uid `lokiloki`, label `service_name`).
-   - Many main services export no OTel. There, state that container logs need swarm access (`docker service ps/logs main_<service>`), which this machine does not have.
+   - development, staging and main logs are in Loki (Grafana token `~/.grafana_telemetry_lipsum`, uid `lokiloki`, labels `service_name`, `deployment_environment_name`; see `bpp-grafana-telemetry`).
+   - A service with no lines on that stage exports no OTel there. Then state that container logs need swarm access (`docker service ps/logs <stage>_<service>`), which this machine does not have.
 
 ## Common Mistakes
 

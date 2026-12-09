@@ -160,6 +160,10 @@ EOF
     # phase 9: only bpp-backend pre-deploy, skipping recorded files
     sw=$(cat "$O/Staging_migrate_worker" 2>/dev/null)
     assert_contains 'has-sql staging' "$sw" "$mode: Staging migrate skips SQL already applied on staging"
+    # staging merge rights come from the branch protection, not from the Maintainer role
+    assert_contains 'protected_branches/staging' "$(cat "$O/Preflight_worker" 2>/dev/null)" "$mode: Preflight reads the staging branch protection"
+    assert_contains 'merge_access_levels' "$(cat "$O/Preflight_worker" 2>/dev/null)" "$mode: Preflight checks merge_access_levels"
+    assert_not_contains 'access_level >= 40' "$(cat "$O/Preflight_worker" 2>/dev/null)" "$mode: Preflight does not require Maintainer"
     # document analysis DB: own secrets, own migrator from a worktree at a fixed commit, read-only SQL
     assert_contains '--readonly --db document-analysis development --check' "$(cat "$O/Preflight_worker" 2>/dev/null)" "$mode: Preflight checks the document analysis dev secret"
     assert_contains '--readonly --db document-analysis development --query' "$(cat "$O/Shared_state_worker" 2>/dev/null)" "$mode: Shared state lists the document analysis migrations"

@@ -1,0 +1,18 @@
+# Accepted as it is. One row per rule, TAB separated:
+#   scope   key  -> pattern is <store>:<key glob>   (store A, S, P or *; * in the key matches anything)
+#           path -> pattern is <repo>/<path glob>   (* matches within a folder, ** across folders)
+#   rules   comma separated finding classes, or * for all. "no-key" covers hardcoded-text, prose-exception and
+#           dataannotation-message. A matching finding is kept in the report as info and is never fixed.
+#   reason  why, and who decided
+#   added   date
+#
+# scope	pattern	rules	reason	added
+key	*:wishesAndNeeds*	en-german,en-mixed	Wünsche und Bedürfnisse may stay German (chaslauer, 2026-12-01)	2026-12-03
+key	*:stella.wishesAndNeeds*	en-german,en-mixed	Wünsche und Bedürfnisse may stay German (chaslauer, 2026-12-01)	2026-12-03
+path	bpp-shared/**/Resources/WishesAndNeeds/**	no-key	Wünsche und Bedürfnisse questionnaire is German by design (chaslauer, 2026-12-01)	2026-12-03
+path	bpp-mail/**/*ishesAndNeeds*	mail-no-en,mail-de-only	Wünsche und Bedürfnisse mails may stay German (chaslauer, 2026-12-01)	2026-12-03
+path	bpp-stella-ui/**/wn-*	no-key	Wünsche und Bedürfnisse may stay German (chaslauer, 2026-12-01)	2026-12-03
+path	bpp-stella-ui/**/wishes-and-needs/**	no-key	Wünsche und Bedürfnisse may stay German (chaslauer, 2026-12-01)	2026-12-03
+path	brokernet-cockpit-ui/**/wishes-and-needs/**	no-key	Wünsche und Bedürfnisse may stay German (chaslauer, 2026-12-01)	2026-12-03
+path	brokernet-cockpit-ui/**/bpp-wn-*	no-key	Wünsche und Bedürfnisse may stay German (chaslauer, 2026-12-01)	2026-12-03
+key	*:insuranceCompany.*	en-german,en-mixed	insurer names are proper names	2026-12-03

@@ -34,6 +34,19 @@ A sync that writes a `bpp-*` skill to the mirror's top-level `skills/` puts it w
 does not look, and every other developer's `install.sh … skills all` silently stops seeing it.
 The mirror's `install.sh` is the authority for this path — read it, do not assume (step 2).
 
+**Henry overlay — two copies, neither overwrites the other** (user decision 2026-12-09). `bpp/skills/<name>/` is the
+shared copy, maintained by apittrich. Henry (the job hub on chaslauer's Mac mini) keeps Henry-only changes (Mac,
+Homebrew, Keychain, hub infra) in `henry/skills/<name>/`, only for skills he changes; `install.sh` with
+`SKILLS_OVERLAY=henry/skills` renders the overlay's files on top of the shared copy. Rules for this skill:
+- **Never write into `henry/skills/`.** `henry/` is exported from `~/claude-monitor` with `rsync --delete`; a file
+  added only in the repo is gone after Henry's next export. A Henry-only change of yours goes to chaslauer.
+- **Never copy an overlay into the live skill, canonical or `bpp/skills/`.** Show it as a diff (step 4) and let the
+  user pick the generic parts; those go into live → canonical → shared copy like any edit.
+- **Henry commits to `bpp/skills/`** (author `Henry (…)`) are the same case: diff, user picks, then 3-way merge into
+  live. Generic hunks stay shared; Henry-only hunks belong in the overlay (ask chaslauer to move them there).
+- When an overlay exists, its `README.md` names the shared copy and the shared skill's `README.md` names the
+  overlay (`Henry overlay: henry/skills/<name>/`).
+
 **Machine config vs. identity — the call you will get wrong if you skim it.** A path is machine
 config and becomes a placeholder: `/home/alex/Entwicklung/bpp` → `{{BPP_ROOT}}`, and a username
 *inside a filesystem path* (`dev/apittrich/`) → `{{DEV_USER}}`. A username naming a **real person**
@@ -116,6 +129,45 @@ For each in-scope skill, compare the live copy to the repo copy:
 - **No repo copy** → **new**.
 - **Differs** → decide direction by mtime/content. If the **repo copy is newer** than the live one (repo→local drift — someone edited the repo copy since), **STOP and report that skill**; do not overwrite. Sync is local→repo only.
 - **Identical** → **unchanged**, skip.
+
+**Mirror → local drift check (every run, before copying anything).** Step 4 above compares live with canonical
+only, so edits made straight in the mirror (Henry, colleagues) and canonical commits that never reached the mirror
+stay invisible. After `git -C "$MIRROR" fetch -q origin`, for every skill in scope:
+
+```bash
+K=/home/alex/Entwicklung/lipso/agentic-coding-knowledge; T=$(mktemp -d)
+git -C "$K" archive origin/main install.sh bpp/skills personal-workflows/apittrich | tar -x -C "$T"
+# shared: render origin/main's copy back with your paths, then diff against live (README.md is mirror-only)
+HOME="$T/h" bash "$T/install.sh" --env "$T/personal-workflows/apittrich/paths.env" skills all >/dev/null
+# ~ / $HOME vs the literal home path is not drift
+norm() { sed -E 's#("\$HOME"|\$\{HOME\}|\$HOME|~)/#/home/alex/#g' "$1"; }
+same() { local f
+  [ "$(cd "$1" && find . -type f ! -name README.md ! -path '*/__pycache__/*' | sort)" = "$(cd "$2" 2>/dev/null && find . -type f ! -name README.md ! -path '*/__pycache__/*' | sort)" ] || return 1
+  for f in $(cd "$1" && find . -type f ! -name README.md); do cmp -s <(norm "$1/$f") <(norm "$2/$f") || return 1; done; }
+for s in "$T"/h/.claude/skills/bpp-*/; do n=$(basename "$s")
+  [ -d "$HOME/.claude/skills/$n" ] || { echo "MIRROR-ONLY $n"; continue; }
+  same "$s" "$HOME/.claude/skills/$n" || echo "DIFFERS $n"
+done
+# personal: literal, compare with canonical
+for d in "$T"/personal-workflows/apittrich/skills/*/; do n=$(basename "$d")
+  same "$d" "/home/alex/Entwicklung/ai-dev-workflows/skills/$n" || echo "DIFFERS personal $n"
+done
+# Henry overlays
+git -C "$K" ls-tree -d --name-only origin/main henry/skills/ 2>/dev/null
+rm -rf "$T"
+```
+
+The mirror checkout is often on another branch, so this reads `origin/main` through `git archive`. `MIRROR-ONLY`
+is a colleague's shared skill you do not run (e.g. `bpp-tag-and-release`): report it, do not install it here.
+For each `DIFFERS`:
+- `git -C "$K" log --format='%h %an %ad %s' --date=short origin/main -- bpp/skills/<name>` → find the last commit
+  that came from this sync. Commits after it by someone else (Henry, a colleague) are **mirror → local drift**.
+- Show the user that diff, hunk by hunk, with a classification: **generic** (shared copy + live + canonical) or
+  **Henry-only** (overlay; ask chaslauer). Apply only what the user picks: 3-way merge into live (base = mirror at
+  the last sync commit, rendered), then canonical. Never overwrite either side wholesale.
+- Personal `DIFFERS` → canonical has commits the mirror lacks, or the reverse; report and sync forward after the
+  user's go.
+- Each `henry/skills/<name>`: `diff -r` against `bpp/skills/<name>` and show it the same way. Never copy it.
 
 ### 5. Copy verbatim (live → canonical → mirror)
 
@@ -225,7 +277,8 @@ Report: `new: […]`, `updated: […]`, `unchanged: […]`, `skipped (repo newer
 | Rule | `cat .../ai-dev-workflows/SYNC.md` — obey it; missing → STOP |
 | Skills path | canonical `skills/`, mirror `bpp/skills/` — **asymmetric on purpose**; confirm both per step 2, don't hardcode |
 | Diff | live `/home/alex/.claude/skills/<name>` vs repo copy → new/updated/unchanged |
-| Drift | repo copy newer → STOP, don't overwrite |
+| Drift | repo copy newer → STOP, don't overwrite. Mirror → local drift check every run: render mirror back, diff vs live; Henry/colleague commits → hunk diff, user picks, 3-way merge |
+| Henry overlay | `henry/skills/<name>/` is Henry's; never write it, never copy it over; show it as a diff |
 | Copy | **canonical = verbatim literal**; **mirror = reverse-rendered to `{{…}}`** + per-skill `README.md` |
 | Placeholder check | render mirror copy back with `paths.env`, diff vs live; `grep -rn '/home/' bpp/skills/` empty |
 | Personal skills | canonical `skills/`, mirror `personal-workflows/apittrich/skills/` — never shared `bpp/skills/` |
@@ -262,3 +315,4 @@ Report: `new: […]`, `updated: […]`, `unchanged: […]`, `skipped (repo newer
 - Repo copy is **newer** than the local skill → STOP; report drift, do not overwrite.
 - A secret-scan hit that, on reading the line, is a **real credential value** (not a documented pattern/placeholder/regex) → STOP; sync nothing until it's cleared.
 - About to **delete** a repo skill because it's not local → STOP; sync never deletes.
+- About to write into `henry/skills/`, or to copy an overlay or a Henry commit over a live/canonical/shared copy without the user picking the hunks → STOP.

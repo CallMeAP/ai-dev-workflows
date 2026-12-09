@@ -1,6 +1,6 @@
 ---
 name: bpp-run-integration-tests
-description: Use when user wants to run end-to-end / integration tests in a BPP .NET repo and auto-heal failures — phrases like "run integration tests", "run e2e tests", "are integration tests green", "fix failing integration tests", "check integration tests". Discovers test projects, starts the local stack via bpp-start-local-stack, runs `dotnet test --filter "Category=Integration|Category=LocalIntegration"`, and on failure investigates recent commits in cwd + bpp-shared before stopping for user input. Always skips bpp-document-analysis (aka bpp-doci) entirely (no unit, no e2e).
+description: Use when user wants to run end-to-end / integration tests in a BPP .NET repo and auto-heal failures — phrases like "run integration tests", "run e2e tests", "are integration tests green", "fix failing integration tests", "check integration tests". Discovers test projects, starts the local stack via bpp-start-local-stack, runs `dotnet test --filter "Category=Integration|Category=LocalIntegration"`, and on failure investigates recent commits in cwd + bpp-shared before stopping for user input. Always skips bpp-document-analysis (aka bpp-doci) entirely (no unit, no e2e). Never runs bpp-vera-connector e2e locally; hands off to bpp-vera-prod-read-e2e.
 ---
 
 # bpp-run-integration-tests
@@ -19,9 +19,17 @@ Auto-discovers integration tests in a BPP .NET repo (NUnit + WebApplicationFacto
 
 **ALWAYS skip `bpp-document-analysis` (aka "bpp-doci") — no unit tests, no integration/e2e tests**, whether cwd is that repo or a fleet-wide sweep includes it. `bpp-agent` is a normal repo since 2026-11-20 (its merge train is merged; user lifted the exclusion): unit and integration tests run like everywhere else, its IntegrationTests use the local `bpp` DB. Resolve repo names/paths via the `bpp-project-index` skill. If cwd IS that repo, report the standing exclusion and stop instead of running anything. In fleet summaries, list it as `SKIPPED (excluded by user directive)` — never as green or missing.
 
+**`bpp-vera-connector`: never run its e2e suites here.** There is no non-prod VERA, so its e2e suites only run
+against VERA **prod**, read-only, and only through `bpp-vera-prod-read-e2e` (main checkout, write-access preflight, a
+go per run). The full VERA e2e run is started by hand on dev after the merge (today by apittrich). A worktree run would also overwrite the
+local VERA creds rows (`GlobalTestSetup` seeds them). If cwd IS that repo, say so, name `bpp-vera-prod-read-e2e`, and
+stop; an MR there is ready with green build, unit tests (0 failed, 0 skipped) and pipeline. In fleet sweeps list it
+as `SKIPPED (VERA e2e: prod read-only, bpp-vera-prod-read-e2e)`. Category filters do not keep its prod tests out, so
+do not try to run "only the safe ones" here either.
+
 ## Conventions Discovered
 
-Both `bpp-backend` and `bpp-vera-connector` follow the same pattern:
+Both `bpp-backend` and `bpp-vera-connector` follow the same pattern (VERA is not run here, see above):
 - NUnit 4.x + `Microsoft.AspNetCore.Mvc.Testing`
 - Base class marked `[Category("Integration")]` → all subclasses inherit
 - `[SetUpFixture] GlobalTestSetup` performs health-probe + JWT login + DB guard
@@ -53,7 +61,7 @@ The `--filter "Category=Integration"` at run time works with either constant (it
 
 ### 2. Repo-specific prereq checks
 
-- **bpp-vera-connector**: read `BPP.VeraConnector.NET.App/appsettings.local.json` → `VeraIntegrationTesting.{VeraReadTestsEnabled,VeraSyncTestsEnabled,VeraWriteTestsEnabled}`. If all `false`, warn user — most tests will skip.
+- **bpp-vera-connector**: not run by this skill (see "Excluded repos"); hand off to `bpp-vera-prod-read-e2e`.
 - **bpp-backend**: confirm `appsettings.local.json` exists for the App project.
 
 #### Migration pre-check (ALL repos, do this before any suite)
@@ -178,6 +186,7 @@ Leave any test edits unstaged for the user to review.
 - Local stack failed to come up.
 - Local DB is behind on migrations and a pending one is destructive, or the DB is ahead of the code → STOP, ask.
 - A failed test maps to a recent commit in cwd or bpp-shared → STOP, do not edit tests.
+- About to run a `bpp-vera-connector` integration or e2e suite (any filter, any checkout) → STOP; hand off to `bpp-vera-prod-read-e2e`.
 - 3 runs exhausted.
 - Failure reason unclear.
 
