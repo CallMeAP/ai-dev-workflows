@@ -1,0 +1,1524 @@
+[
+  {
+    "label": "map:cockpit: claims, dashboa",
+    "phase": "Map",
+    "result": {
+      "flows": [
+        {
+          "app": "cockpit",
+          "area": "claims",
+          "flow": "Create claim per ClaimType (POST body per type)",
+          "routes": "/customer/:id/claims/create",
+          "coveredBy": "core-a/customer/claim-save-per-type; core-b/customer/claim-kfz-edit; stella-app claim/claims via cockpitFileClaim",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "claims",
+          "flow": "Claim mask validation incl. closing date and custom claim number",
+          "routes": "/customer/:id/claims/create, /claims/:id/edit",
+          "coveredBy": "core-a/customer/claim-form-validation; core-b/customer/bpp-customer-claim-create",
+          "gap": "partial: claim-closed-at(+error), claim-custom-claim-number never driven",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "claims",
+          "flow": "Edit claim, PATCH resends whole block",
+          "routes": "/customer/:id/claims/:id/edit",
+          "coveredBy": "claim-save-per-type; claim-kfz-edit",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "claims",
+          "flow": "Delete claim (cascade, gating)",
+          "routes": "/customer/:id/claims",
+          "coveredBy": "core-a/customer/claim-delete",
+          "gap": "partial: mobile card delete",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "claims",
+          "flow": "Claims list search/filter/reset/refresh/open row; VERA sync click; claim doc view/download",
+          "routes": "/customer/:id/claims",
+          "coveredBy": "claim-per-type-sections (type column); customer-dashboard (status preset); vera-readonly (button visible only)",
+          "gap": "partial",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "claims",
+          "flow": "Claim AI analysis button / location map",
+          "routes": "/customer/:id/claims",
+          "coveredBy": "none",
+          "gap": "missing (AI handler is a not-implemented toast)",
+          "priority": "low"
+        },
+        {
+          "app": "cockpit",
+          "area": "dashboard",
+          "flow": "Dashboard lifecycle + multiple dashboards",
+          "routes": "/dashboard",
+          "coveredBy": "singletons/dashboard/dashboard; dashboard-switcher",
+          "gap": "none",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "dashboard",
+          "flow": "KPI tiles exact seeded values, deltas, scope, date range",
+          "routes": "/dashboard",
+          "coveredBy": "singletons/dashboard/dashboard-kpi-seeded",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "dashboard",
+          "flow": "KPI list pages: row open, paging, money columns",
+          "routes": "/dashboard/claims, /dashboard/contracts, /dashboard/offers",
+          "coveredBy": "dashboard-kpi-seeded (URL params + total exists only)",
+          "gap": "partial",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "dashboard",
+          "flow": "Customer dashboard",
+          "routes": "/customer/:id/dashboard",
+          "coveredBy": "singletons/dashboard/customer-dashboard",
+          "gap": "none",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "dashboard",
+          "flow": "Widget actions (count selects, item clicks, create buttons, postkorb preview, timeframe selects)",
+          "routes": "/dashboard",
+          "coveredBy": "dashboard (render only)",
+          "gap": "partial",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "dashboard",
+          "flow": "/home start page variant (dashboard / onboarding / KI chat)",
+          "routes": "/home",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "tasks",
+          "flow": "Customer tasks list + resend to customer",
+          "routes": "/dashboard/customer-tasks",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "tasks",
+          "flow": "Makler tasks list, open task",
+          "routes": "/dashboard/tasks",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "tasks",
+          "flow": "Notification bell (badge, mark read, all read; task Erledigt, show all, agent section)",
+          "routes": "header",
+          "coveredBy": "core-b/consistency/notification-bell (stubbed)",
+          "gap": "partial",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "news",
+          "flow": "News list, create draft, detail",
+          "routes": "/dashboard/news, /newsfeed/create, /newsfeed/:id",
+          "coveredBy": "singletons/newsfeed/bpp-newsfeed",
+          "gap": "partial (draft not verified in list, no comment)",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "news",
+          "flow": "Publish Stella news to chosen customers",
+          "routes": "/newsfeed/create?channel=Stella",
+          "coveredBy": "stella-app newsfeed/news via cockpitPublishStellaNews",
+          "gap": "none",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "news",
+          "flow": "Edit / delete newsfeed entry, external URL",
+          "routes": "/newsfeed/edit/:id, /dashboard/news",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "news",
+          "flow": "Newsfeed/chat permission gating",
+          "routes": "/dashboard/news, /chat",
+          "coveredBy": "singletons/permissions/newsfeed-chat",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "chat",
+          "flow": "Backoffice-group scoped chat list/search/?chatId/403",
+          "routes": "/chat",
+          "coveredBy": "singletons/chat/chat-backoffice-group-search",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "chat",
+          "flow": "Broker sends message, new chat with person, attachments, customer chat tab",
+          "routes": "/chat, /customer/:id/chat",
+          "coveredBy": "none (only Stella-side send in stella-app/chat/chat)",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "settings",
+          "flow": "Sidebar per persona, allgemein phone, maklervertrag toggle, notifications, external-mail interval, recipients CRUD, dark mode/language",
+          "routes": "/settings/allgemein|maklervertrag|notifications|external-mail|recipients",
+          "coveredBy": "singletons/admin/settings; singletons/consistency/settings-persistence",
+          "gap": "partial (start page, maklervertrag texts, IMAP connect)",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "settings",
+          "flow": "Credential settings: VERA token, Cheggnet credentials, Varias sign, Werbernummern UI (also admin go-user tabs)",
+          "routes": "/settings/vera|cheggnet-credentials|varias-sign|werbernummern, /user-management/:id/*",
+          "coveredBy": "none (werbernummern read via API in arag helper only)",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "settings",
+          "flow": "Cheggnet table, Firmenabfrage, CCC, Helvetic warranty, anonymous onboarding",
+          "routes": "/settings/cheggnet|firmenabfrage|ccc|helvetic-warranty|anonymous-onboarding",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "admin/backoffice",
+          "flow": "Backoffice group CRUD, members, member permissions/notifications",
+          "routes": "/backoffice, /backoffice/:groupId",
+          "coveredBy": "singletons/admin/backoffice-groups",
+          "gap": "partial (cancel, colors, 4/5 notification boxes)",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "admin/backoffice",
+          "flow": "Admin surface gating; group-required dialog, 409 switch, makler-select",
+          "routes": "header, /tenants, /user-management, /backoffice",
+          "coveredBy": "singletons/permissions/admin-access; singletons/consistency/backoffice-group-switching",
+          "gap": "partial (group-switch dialog 0/3, logout from group dialog)",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "admin/backoffice",
+          "flow": "Tenants and user-management",
+          "routes": "/tenants, /user-management",
+          "coveredBy": "singletons/admin/tenant; user-management; consistency/page-refresh",
+          "gap": "none at flow level (credential tabs see settings)",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "vera-import",
+          "flow": "Select VERA user, import/resync search+select+sync, status page, permission guard",
+          "routes": "/vera-import, /vera-import/resync, /vera-import/status",
+          "coveredBy": "none (comment only in core-b/vera/vera-readonly)",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "agent",
+          "flow": "Approval card approve/dismiss/blocked/diff (writes customer data)",
+          "routes": "/agent, drawer",
+          "coveredBy": "agent-llm/chat/agent-chat-quality (real LLM, opt-in, rejects only)",
+          "gap": "missing in nightly",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "agent",
+          "flow": "Assistant page sessions/tabs/search, job view, settings dialog (provider, Codex link), heads-up, customer bar, gating",
+          "routes": "/agent, /agent/sessions/:id, /agent/jobs/:jobId, /home (KI)",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "public upload",
+          "flow": "Old customer document-upload link forwards to Kundenportal with token",
+          "routes": "/public/customer-document-upload/:requestId",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "password reset",
+          "flow": "Login, logout, validation, protected routes, redirect after login",
+          "routes": "/",
+          "coveredBy": "core-b/auth/bpp-auth",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "password reset",
+          "flow": "Forgot password submit (no enumeration)",
+          "routes": "/password/requestReset",
+          "coveredBy": "core-b/auth/bpp-auth (URL check only)",
+          "gap": "partial (form never submitted)",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "password reset",
+          "flow": "Reset with token (valid / invalid) and initial password setup",
+          "routes": "/password/reset/:token, /password/init",
+          "coveredBy": "none (provisioning avoids /password/init)",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "password reset",
+          "flow": "Stella app password reset success path",
+          "routes": "/stella-password-reset",
+          "coveredBy": "core-b/auth/bpp-auth (invalid link + bad token only)",
+          "gap": "partial",
+          "priority": "high"
+        }
+      ],
+      "notes": [
+        "Report: /home/alex/Entwicklung/bpp/handovers/2026-12-09-cypress-audit/map-cockpit-135.md. Read-only static audit at cockpit f5448e030 / bpp-cypress 33d0f09 (origin/development); no specs written or run in this step.",
+        "data-cy hit counts are heuristic (token appears anywhere in the cypress tree), not coverage.",
+        "Top gaps: vera-import (0/13 data-cy, no visit), password requestReset submit / reset/:token / password/init, credential settings (VERA, Cheggnet, Varias, Werbernummern UI), agent approval card + pages (only opt-in real-LLM spec), customer-tasks list + resend, KPI list pages beyond URL.",
+        "Side finding: singletons/newsfeed/bpp-newsfeed saves a draft per run and no spec deletes news (no DELETE api/news in the tree); drafts pile up on dev/staging (cleanup elsewhere unverified).",
+        "/password/init is seedable for real: provision a throw-away go-user without password (bpp-user-provisioning-commands.ts:9-11 says that forces /password/init).",
+        "Claim AI analysis button is a 'not implemented' toast (bpp-customer-claims-page.component.ts:314-317), so low priority.",
+        "Shared scratchpad collision: another agent overwrote scratchpad/dcy.sh mid-run; I switched to scratchpad/m135/. Results above come from the m135 copies.",
+        "Open questions for the user: VERA import stub-only or one real dev read; is the dev mail sink readable for a real reset token; may credential specs write fake tokens on the default env user or only on a throw-away user; OK to add stubbed agent specs to the nightly."
+      ]
+    }
+  },
+  {
+    "label": "map:cockpit: customers, pers",
+    "phase": "Map",
+    "result": {
+      "flows": [
+        {
+          "app": "cockpit",
+          "area": "search",
+          "flow": "S1 Customer list layout, create buttons, filter chips, empty prompt",
+          "routes": "/customer",
+          "coveredBy": "core-b/customer/bpp-customer-list.cy.ts:34-51,69-76",
+          "gap": "none",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "search",
+          "flow": "S2 DB search by term, clear, row click opens customer, term kept on back",
+          "routes": "/customer",
+          "coveredBy": "bpp-customer-list.cy.ts:53-86; core-b/consistency/browser-history-navigation.cy.ts:123",
+          "gap": "none",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "search",
+          "flow": "S3 Quick filter private/company",
+          "routes": "/customer",
+          "coveredBy": "bpp-customer-list.cy.ts:88-96",
+          "gap": "partial: only asserts the section exists, never that the filter removes the other type",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "search",
+          "flow": "S4 DB results show more",
+          "routes": "/customer",
+          "coveredBy": "-",
+          "gap": "missing",
+          "priority": "low"
+        },
+        {
+          "app": "cockpit",
+          "area": "search",
+          "flow": "S5 VERA result section + VERA customer detail dialog (incl. household contact tag)",
+          "routes": "/customer",
+          "coveredBy": "-",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "search",
+          "flow": "S6 VERA import from detail dialog (onSync, toast, reload)",
+          "routes": "/customer",
+          "coveredBy": "-",
+          "gap": "missing (stub only)",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "search",
+          "flow": "S7 Global search section: hits per type, row routing, document download, show more",
+          "routes": "/customer (/search redirects here)",
+          "coveredBy": "-",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "search",
+          "flow": "S8 VERA badge on DB result rows",
+          "routes": "/customer",
+          "coveredBy": "core-b/vera/vera-readonly.cy.ts:299-337",
+          "gap": "none",
+          "priority": "low"
+        },
+        {
+          "app": "cockpit",
+          "area": "search",
+          "flow": "S9 View-only user: create buttons hidden",
+          "routes": "/customer",
+          "coveredBy": "singletons/permissions/customer-write.cy.ts:102",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "C1 Create private customer (form, validation, save, redirect)",
+          "routes": "/customer/new/private/main",
+          "coveredBy": "core-b/customer/bpp-customer-create.cy.ts:17-84",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "C2 Create company customer",
+          "routes": "/customer/new/company/main",
+          "coveredBy": "bpp-customer-create.cy.ts:86-149",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "C3 Customer duplicate warning on main page (expand, select, dismiss)",
+          "routes": "/customer/new/private/main",
+          "coveredBy": "-",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "C4 FIAB company search dialog (search, preview, apply company+address, error)",
+          "routes": "/customer/new/company/main, /customer/:id/main",
+          "coveredBy": "-",
+          "gap": "missing (external, stub)",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "C5 New-customer form unsaved guard on back, blank after reload",
+          "routes": "/customer/new/*",
+          "coveredBy": "browser-history-navigation.cy.ts:219; singletons/consistency/page-refresh.cy.ts:100",
+          "gap": "none",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "C6 No write permission: new routes redirect, API create forbidden",
+          "routes": "/customer/new/*",
+          "coveredBy": "customer-write.cy.ts:110-124,148",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "H1 Sidebar navigation, active marker, back/forward",
+          "routes": "/customer/:id/*",
+          "coveredBy": "browser-history-navigation.cy.ts:72-121",
+          "gap": "none",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "H2 Guard for invalid/unknown customer id, deep-link reload",
+          "routes": "/customer/:id",
+          "coveredBy": "page-refresh.cy.ts:67-98",
+          "gap": "none",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "H3 Landing tab dashboard vs main by showDashboard toggle",
+          "routes": "/customer/:id",
+          "coveredBy": "singletons/dashboard/customer-dashboard.cy.ts:103",
+          "gap": "partial: toggle-off branch untested",
+          "priority": "low"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "H4 Mobile bottom toolbar, more menu, sidebar collapse",
+          "routes": "/customer/:id/*",
+          "coveredBy": "-",
+          "gap": "missing",
+          "priority": "low"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "H5 VERA sync badge + per-tab sync buttons visible",
+          "routes": "/customer/:id/*",
+          "coveredBy": "vera-readonly.cy.ts:176-235",
+          "gap": "none (visibility only)",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "H6 KI-Assistent customer bar, agent-changed banner, KI analysieren on main page",
+          "routes": "/customer/:id/*",
+          "coveredBy": "-",
+          "gap": "missing (LLM stub; may belong to agent map)",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "H7 Customer dashboard tab",
+          "routes": "/customer/:id/dashboard",
+          "coveredBy": "singletons/dashboard/customer-dashboard.cy.ts:103-392",
+          "gap": "none",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "H8 Backoffice group visibility + selector lock on detail",
+          "routes": "/customer, /customer/:id",
+          "coveredBy": "singletons/consistency/backoffice-group-switching.cy.ts:225,292",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "M1 Edit private main data and persist",
+          "routes": "/customer/:id/main",
+          "coveredBy": "core-a/customer/bpp-customer-main-page.cy.ts:26-146",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "M2 Contact data email/phone",
+          "routes": "/customer/:id/main",
+          "coveredBy": "core-b/customer/bpp-customer-contact-info.cy.ts:12-93",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "M3 Edit company main data",
+          "routes": "/customer/:id/main",
+          "coveredBy": "bpp-customer-main-page.cy.ts:148-258",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "M4 Change Stella/Firebase login email via main-page checkbox",
+          "routes": "/customer/:id/main",
+          "coveredBy": "-",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "M5 Unsaved-changes guard on main pages",
+          "routes": "/customer/:id/main",
+          "coveredBy": "core-b/consistency/bpp-unsaved-changes.cy.ts:24-150",
+          "gap": "none",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "M6 View-only user: save hidden",
+          "routes": "/customer/:id/main",
+          "coveredBy": "customer-write.cy.ts:141",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "A1 Address CRUD, validation, default address switch",
+          "routes": "/customer/:id/address",
+          "coveredBy": "core-b/customer/bpp-customer-address.cy.ts:13-181",
+          "gap": "partial: default switch and company edit/delete untested",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "B1 Bank account CRUD, validation, default account switch",
+          "routes": "/customer/:id/bank-accounts",
+          "coveredBy": "core-b/customer/bpp-customer-payment-info.cy.ts:13-189",
+          "gap": "partial: default switch untested",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "persons/households",
+          "flow": "P1 Add person (household member / company contact) with main-contact flag",
+          "routes": "/customer/:id/contact-person-list",
+          "coveredBy": "core-a/customer/bpp-customer-contact-person.cy.ts:31-92,206-250,476-538",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "persons/households",
+          "flow": "P2 Person Stella permissions incl. per-Sparte read/claim and cheggnet",
+          "routes": "/customer/:id/contact-person-list",
+          "coveredBy": "contact-person.cy.ts:93-142,252-282",
+          "gap": "partial: per-Sparte and cheggnet values not asserted after save",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "persons/households",
+          "flow": "P3 Edit person",
+          "routes": "/customer/:id/contact-person-list",
+          "coveredBy": "contact-person.cy.ts:144-185",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "persons/households",
+          "flow": "P4 Link existing person (search, select, clear, relation, main contact)",
+          "routes": "/customer/:id/contact-person-list",
+          "coveredBy": "contact-person.cy.ts:284-392",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "persons/households",
+          "flow": "P5 Person duplicate warning",
+          "routes": "/customer/:id/contact-person-list",
+          "coveredBy": "contact-person.cy.ts:394-474",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "persons/households",
+          "flow": "P6 Delete person with confirm",
+          "routes": "/customer/:id/contact-person-list",
+          "coveredBy": "-",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "persons/households",
+          "flow": "P7 Stella invite from dialog (new + re-invite); row invite shortcut",
+          "routes": "/customer/:id/contact-person-list",
+          "coveredBy": "core-b/customer/contact-person-stella-invite.cy.ts:29-120",
+          "gap": "none (row shortcut missing, low)",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "persons/households",
+          "flow": "P8 Change Stella login email from person dialog",
+          "routes": "/customer/:id/contact-person-list",
+          "coveredBy": "-",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "persons/households",
+          "flow": "P9 Stella-app-settings page: rows, refresh, permissions dialog save",
+          "routes": "/customer/:id/stella-app-settings",
+          "coveredBy": "core-b/customer/bpp-customer-stella-app-settings.cy.ts:61-128",
+          "gap": "partial: saved values not asserted after reopen",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "persons/households",
+          "flow": "P10 Device list + send test notification",
+          "routes": "/customer/:id/contact-person-list",
+          "coveredBy": "-",
+          "gap": "missing (push, stub)",
+          "priority": "low"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "K1 Company details tabs (details, buildings CRUD, figures)",
+          "routes": "/customer/:id/company",
+          "coveredBy": "core-a/customer/bpp-company-details.cy.ts:16-370",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "K2 Investments CRUD + finish",
+          "routes": "/customer/:id/investments",
+          "coveredBy": "core-a/customer/bpp-company-investments.cy.ts:17-371",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "K3 Jahresgespräch trigger/cancel/list",
+          "routes": "/customer/:id/jahreszahlen",
+          "coveredBy": "core-a/customer/bpp-jahresgespraech.cy.ts:85-376",
+          "gap": "none",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "K4 Jahresgespräch detail dialog apply/cancel for a submitted request",
+          "routes": "/customer/:id/jahreszahlen",
+          "coveredBy": "jahresgespraech.cy.ts:312 (negative only)",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "K5 Section-write permission gating (company pages)",
+          "routes": "/customer/:id/investments, company, jahreszahlen",
+          "coveredBy": "core-a/permissions/customer-section-write.cy.ts:105-260",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "customers",
+          "flow": "T1 Tracking filters, reset, refresh, load more",
+          "routes": "/customer/:id/tracking",
+          "coveredBy": "core-b/customer/bpp-tracking.cy.ts:12-186",
+          "gap": "partial: load-more never clicked; timeline test accepts empty state",
+          "priority": "low"
+        }
+      ],
+      "notes": [
+        "Report: /home/alex/Entwicklung/bpp/handovers/2026-12-09-cypress-audit/map-cockpit-47.md. Read at cockpit e01f0e7e5 and bpp-cypress 33d0f09 (origin/development, exported via git archive to scratchpad; no checkout touched, no worktree, no commits).",
+        "Coverage verdicts are heuristic: specs were read (describe/it bodies + helpers), but no runtime coverage exists.",
+        "Households: the cockpit has no household entity. For private customers the contact-person-list page is labelled Familienmitglieder (menu.familyMembers); that page is mapped as the household. Elsewhere only the VERA householdContact tag in the VERA detail dialog.",
+        "Out of scope for this map (left to other maps): contracts, claims, risks, risk-list, W&N, documents, sign-marker, commission/Maklervertrag, customer chat, cheggnet calculations.",
+        "Top gaps, ranked: P6 delete person; M4/P8 Stella login email change (intercept + stub); C3 customer duplicate warning on create; A1/B1 default address and bank-account switch; P2/P9 permission values after save; S5/S6 VERA search, dialog and import (stub all VERA calls); K4 Jahresgespräch apply; S7 global search; C4 FIAB; S3 filter correctness; H6 agent bar (LLM stub).",
+        "Finding: bpp-customer-person-list.component.ts:162-164 openResyncDialog() is '// Todo:'. The VERA persons sync button does nothing, but vera-readonly.cy.ts:176-199 asserts it is visible, so this dead button passes the test.",
+        "Finding: bpp-customer-sidebar.component.ts:99 returns [] for new customers before the 'ceo' item (line 218) is added. The item is dead code, and no 'ceo' route exists.",
+        "Correction to the scout: the '/search' route only redirects to '/customer' (app.routes.ts). Global search is the third section of the customer list page, and no spec covers it.",
+        "Unverified: whether the seeded Cypress user has HasVeraConnection. This decides whether S5/S6 specs can see the VERA section without stubbing the permission source.",
+        "No specs written and no runs done in this step. The step asked only for the map."
+      ]
+    }
+  },
+  {
+    "label": "map:stella app (go-stella /",
+    "phase": "Map",
+    "result": {
+      "flows": [
+        {
+          "app": "stella-app",
+          "area": "auth",
+          "flow": "A1 Email login and land on home",
+          "routes": "/welcome, /login, /login/email",
+          "coveredBy": "stella-app/auth/smoke.cy.ts; cy.login in every spec",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "auth",
+          "flow": "A2 Logout and log back in",
+          "routes": "/tabs/settings",
+          "coveredBy": "stella-app/auth/logout.cy.ts",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "auth",
+          "flow": "A3 Remember-device login hint (opt in, greet, dismiss, withdraw)",
+          "routes": "/login, /tabs/settings",
+          "coveredBy": "stella-app/auth/last-login-hint.cy.ts",
+          "gap": "none",
+          "priority": "medium"
+        },
+        {
+          "app": "stella-app",
+          "area": "auth",
+          "flow": "A4 Accept invitation: code, method, account, done, T&C, home",
+          "routes": "/login/register, /login/register/method, /login/register/account, /login/register/done",
+          "coveredBy": "stella-app/auth/signup.cy.ts; stella-app/bridge/invite-bridge.cy.ts",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "auth",
+          "flow": "A5 Link invitation to a signed-in Firebase user",
+          "routes": "/initialAuth",
+          "coveredBy": "stella-app/bridge/invite-bridge.cy.ts (buildIdentity); logout on that page not driven",
+          "gap": "partial",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "auth",
+          "flow": "A6 Terms and conditions accept",
+          "routes": "/terms-and-conditions",
+          "coveredBy": "stella-app/auth/terms-and-conditions.cy.ts (endSupportSession, scrollToTop not driven)",
+          "gap": "partial",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "auth",
+          "flow": "A7 Forgot password: request, sent/resend, confirm, invalid link, request new link",
+          "routes": "/login/reset, /login/reset/sent, /login/reset/confirm",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "auth",
+          "flow": "A8 Google / Apple sign-in and register",
+          "routes": "/login, /login/register/method",
+          "coveredBy": "none (not automatable against real providers)",
+          "gap": "missing",
+          "priority": "low"
+        },
+        {
+          "app": "stella-app",
+          "area": "auth",
+          "flow": "A9 Access revoked by broker shows permission-revoked, logout",
+          "routes": "/permission-revoked",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "auth",
+          "flow": "A10 Forced app update screen",
+          "routes": "/update",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "low"
+        },
+        {
+          "app": "stella-app",
+          "area": "auth",
+          "flow": "A11 Network error / loading screens",
+          "routes": "/error, /loading",
+          "coveredBy": "none explicit",
+          "gap": "missing",
+          "priority": "low"
+        },
+        {
+          "app": "stella-app",
+          "area": "home",
+          "flow": "B1 Document requests on home, tap marks read",
+          "routes": "/tabs/home",
+          "coveredBy": "stella-app/notifications/notifications.cy.ts",
+          "gap": "none",
+          "priority": "medium"
+        },
+        {
+          "app": "stella-app",
+          "area": "home",
+          "flow": "B2 Task list per group (show remaining)",
+          "routes": "/tabs/home/tasks/:taskGroup",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "stella-app",
+          "area": "home",
+          "flow": "B3 Signature / annual figures / additional info task modals with external Kundenportal link",
+          "routes": "/tabs/home",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "stella-app",
+          "area": "home",
+          "flow": "B4 Document delivery list, detail, open, approve / reject, done",
+          "routes": "/tabs/home/documents, /tabs/home/documents/:deliveryId, /tabs/home/documents/:deliveryId/done",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "home",
+          "flow": "B5 Premium dues card, list, open contract",
+          "routes": "/tabs/home/premium-dues",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "home",
+          "flow": "B6 Shared Cheggnet calculation from broker: details, results",
+          "routes": "/tabs/home/shared-calculation/:customerId/:calculationId[/results]",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "home",
+          "flow": "B7 W&B home card opens questionnaire",
+          "routes": "/tabs/home -> /wishes-and-needs/:id",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "home",
+          "flow": "B8 W&B history: download Beratungsprotokoll",
+          "routes": "/tabs/home",
+          "coveredBy": "stella-app/wishes-and-needs/wishes-and-needs-protocol-download.cy.ts",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "home",
+          "flow": "B9 News card, list with pagination, detail",
+          "routes": "/tabs/home/news/list, /tabs/home/news/:newsId",
+          "coveredBy": "stella-app/newsfeed/news.cy.ts, news-pagination.cy.ts (image download / external link not driven)",
+          "gap": "partial",
+          "priority": "low"
+        },
+        {
+          "app": "stella-app",
+          "area": "home",
+          "flow": "B10 Home load error and retry",
+          "routes": "/tabs/home",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "low"
+        },
+        {
+          "app": "stella-app",
+          "area": "contracts",
+          "flow": "C1 Customer, division, contract list, contract detail",
+          "routes": "/tabs/contracts, /:customerId, /:customerId/:type, .../details/:id",
+          "coveredBy": "stella-app/contract/contracts.cy.ts",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "contracts",
+          "flow": "C2 Sparten page and risk detail",
+          "routes": ".../details/:id/sparte-details, .../details/:id/risks/:riskId",
+          "coveredBy": "stella-app/contract/contracts.cy.ts",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "contracts",
+          "flow": "C3 Per-Sparte authorization",
+          "routes": "/tabs/contracts/:customerId",
+          "coveredBy": "stella-app/permissions/authorization.cy.ts",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "contracts",
+          "flow": "C4 Contract documents list, open, download",
+          "routes": ".../details/:id/documents",
+          "coveredBy": "stella-app/contract/contract-documents.cy.ts, contract-document-download.cy.ts",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "contracts",
+          "flow": "C5 Contract archive views (permission guard)",
+          "routes": "/tabs/contracts/:customerId/archive, /:customerId/:type/archive",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "stella-app",
+          "area": "contracts",
+          "flow": "C6 Product catalogue, Sparte, product detail, retry",
+          "routes": "/tabs/contracts/new-contract/:customerId[/:type[/:productKey]]",
+          "coveredBy": "stella-app/contract/products.cy.ts (product link not driven)",
+          "gap": "partial",
+          "priority": "medium"
+        },
+        {
+          "app": "stella-app",
+          "area": "claims",
+          "flow": "C7 Open claims list and claim detail",
+          "routes": ".../details/:id/claims, .../claims/:claimId",
+          "coveredBy": "stella-app/claim/claims.cy.ts, report-claim.cy.ts (claim image/document open not asserted)",
+          "gap": "partial",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "claims",
+          "flow": "C8 Settled claims list",
+          "routes": ".../details/:id/claims-settled",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "stella-app",
+          "area": "claims",
+          "flow": "C9 Report claim wizard",
+          "routes": ".../details/:id/reportClaim/*",
+          "coveredBy": "stella-app/claim/report-claim.cy.ts (file remove, date pickers, other claim types not driven)",
+          "gap": "partial",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "contracts",
+          "flow": "C10 Cheggnet KFZ optimisation through result and finalize",
+          "routes": ".../details/:id/cheggnet/*",
+          "coveredBy": "none (toggle enableCheggnetBerechnung default false)",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "contracts",
+          "flow": "C11 Create new KFZ insurance via Cheggnet",
+          "routes": "/tabs/contracts/create-insurance/:customerId/*",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "contracts",
+          "flow": "C12 KFZ-Hinterlegung upload, remove, submit",
+          "routes": ".../details/:id/kfz-hinterlegung",
+          "coveredBy": "none (toggle enableKfzHinterlegung default false)",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "chat",
+          "flow": "D1 Start chat with broker via customer picker",
+          "routes": "/tabs/chats, /tabs/chats/new",
+          "coveredBy": "stella-app/bridge/invite-bridge.cy.ts (buildChatHistory)",
+          "gap": "none",
+          "priority": "medium"
+        },
+        {
+          "app": "stella-app",
+          "area": "chat",
+          "flow": "D2 Send message, long room scroll",
+          "routes": "/tabs/chats/room/:chatId",
+          "coveredBy": "stella-app/chat/chat.cy.ts, chat-scroll.cy.ts",
+          "gap": "none",
+          "priority": "medium"
+        },
+        {
+          "app": "stella-app",
+          "area": "chat",
+          "flow": "D3 Chat documents/images: send, remove queued, open",
+          "routes": "/tabs/chats/room/:chatId",
+          "coveredBy": "none explicit",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "stella-app",
+          "area": "chat",
+          "flow": "D4 Customer chat list and new chat per customer",
+          "routes": "/tabs/chats/customer/:customerId[/new]",
+          "coveredBy": "none (toggle enableCustomerChatList default false)",
+          "gap": "missing",
+          "priority": "low"
+        },
+        {
+          "app": "stella-app",
+          "area": "broker",
+          "flow": "D5 Broker contact page and Vollmacht/Maklervertrag card",
+          "routes": "/tabs/broker",
+          "coveredBy": "stella-app/settings/broker-contact.cy.ts (document open not driven)",
+          "gap": "partial",
+          "priority": "medium"
+        },
+        {
+          "app": "stella-app",
+          "area": "settings",
+          "flow": "E1 Settings page shows user",
+          "routes": "/tabs/settings",
+          "coveredBy": "stella-app/settings/settings.cy.ts",
+          "gap": "none",
+          "priority": "low"
+        },
+        {
+          "app": "stella-app",
+          "area": "settings",
+          "flow": "E2 Change e-mail",
+          "routes": "/tabs/settings",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "settings",
+          "flow": "E3 Change password",
+          "routes": "/tabs/settings",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "settings",
+          "flow": "E4 Delete account",
+          "routes": "/tabs/settings",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "settings",
+          "flow": "E5 Verify e-mail",
+          "routes": "/tabs/settings",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "stella-app",
+          "area": "settings",
+          "flow": "E6 Theme / language / auto-download toggles",
+          "routes": "/tabs/settings",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "low"
+        },
+        {
+          "app": "stella-app",
+          "area": "settings",
+          "flow": "E7 Device debug modal (dev builds)",
+          "routes": "/tabs/settings",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "low"
+        },
+        {
+          "app": "stella-app",
+          "area": "settings",
+          "flow": "E8 Versicherungsfreigaben edit toggles",
+          "routes": "/tabs/settings/contract-approvals[/:customerId[/edit/:personId]]",
+          "coveredBy": "stella-app/permissions/freigaben.cy.ts",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "settings",
+          "flow": "E9 Invite managed person and grant permissions",
+          "routes": "/tabs/settings/contract-approvals/:customerId/new",
+          "coveredBy": "stella-app/permissions/add-relation.cy.ts",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "settings",
+          "flow": "E10 Freigaben for a company customer",
+          "routes": "/tabs/settings/contract-approvals",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "stella-app",
+          "area": "settings",
+          "flow": "E11 Cockpit side: Stella permissions dialog, invite / re-invite",
+          "routes": "cockpit customer pages",
+          "coveredBy": "core-b/customer/bpp-customer-stella-app-settings.cy.ts, core-b/customer/contact-person-stella-invite.cy.ts",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "stella-app",
+          "area": "wishes-and-needs",
+          "flow": "F1 W&B questionnaire in the app: start, answer, chapters, summary, submit, done, locked",
+          "routes": "/wishes-and-needs/:wishesAndNeedsId",
+          "coveredBy": "none in app suite (Kundenportal version only: stella-kundenportal/wishes-and-needs/wishes-and-needs-questionnaire.cy.ts)",
+          "gap": "missing",
+          "priority": "high"
+        }
+      ],
+      "notes": [
+        "I wrote the map to the literal path the task gave. The '/' in the area name makes a subfolder: '/home/alex/Entwicklung/bpp/handovers/2026-12-09-cypress-audit/map-stella app (go-stella / bpp-stella-ui)-60.md'. On disk that is the folder 'map-stella app (go-stella ' (trailing space) holding the file ' bpp-stella-ui)-60.md' (leading space).",
+        "Code read at origin/development: bpp-stella-ui 187fc85d, bpp-cypress 33d0f09. The manifest maps bpp-stella-ui to /home/alex/Entwicklung/bpp/bpp-stella-ui. go-stella is the old name.",
+        "Scope assumption: I mapped only the Stella app (projects/bpp-stella-app). The Kundenportal (projects/bpp-stella-web) has its own CI job and about 45 routes. It gets only a short summary in the file. Its signed-in pages, document-upload/, annual-figures/, annual-reviews, forgot-password and access-revoked have no spec hits. It needs its own area pass if it is in scope.",
+        "Heuristic counts: 50 flow rows. 16 have no gap, 7 a partial gap, 27 a missing one. 13 high-priority rows are missing (A7, A9, B4, B5, B6, B7, C10, C11, C12, E2, E3, E4, F1). The data-cy cross-check found 0 of 12 hits for cheggnet, 6 of 51 for home and 1 of 86 for wishes-and-needs.",
+        "Suggested gap order: (1) the W&B questionnaire in the app (F1+B7), (2) document delivery approve/reject (B4), (3) change e-mail, change password and forgot password (E2, E3, A7), (4) access revoked (A9), (5) KFZ-Hinterlegung (C12), (6) Cheggnet optimise / create insurance / shared calculation (C10, C11, B6) with stubbed Cheggnet, (7) premium dues (B5), (8) delete account (E4) on a throw-away account.",
+        "Cheggnet, KFZ-Hinterlegung and the customer chat list depend on toggles from GET /api/stella-info (default false). I did not check the toggle values on dev. New specs can stub that call with cy.intercept.",
+        "Unverified: which cockpit action creates a document delivery that needs the customer's approval (B4 fixture). Also unverified: whether the bridge contracts produce a premium due (B5), and what the KFZ-Hinterlegung submit does in the backend. Ask the user before a spec lets that submit hit dev unstubbed.",
+        "Every Stella spec signs in as the fixture that bridge/invite-bridge.cy.ts builds. Nothing is seeded, and everything runs in one serial job. Destructive or credential-changing flows (E2, E3, E4) need fresh throw-away accounts, as in signup.cy.ts / registerFreshUnacceptedActor.",
+        "projects/bpp-stella-app/appium has 4 native Appium tests. They are outside bpp-cypress and were not counted. No spec was run, and I did not check local Cypress credentials, because this step was mapping only."
+      ]
+    }
+  },
+  {
+    "label": "map:cockpit: contracts, offe",
+    "phase": "Map",
+    "result": {
+      "flows": [
+        {
+          "app": "cockpit",
+          "area": "contracts",
+          "flow": "Contract list: search, sort, reset filters, filter toggle, group collapse",
+          "routes": "/customer/:id/contracts",
+          "coveredBy": "none (filters only via dashboard deep link: singletons/dashboard/customer-dashboard.cy.ts:304-326)",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "contracts",
+          "flow": "Deep link /contract/:cid forwards to product page (contractForwardGuard)",
+          "routes": "/customer/:id/contract/:cid",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "contracts",
+          "flow": "KFZ Stilllegung / Wiederinkraftsetzung dialogs (DirectSet, Upload, RequestFromCustomer, cancel)",
+          "routes": "/customer/:id/contracts",
+          "coveredBy": "core-b/contract/kfz-suspend-reactivate.cy.ts",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "contracts",
+          "flow": "AI analysis action on contract list and contract claims card (LLM, stub)",
+          "routes": "/customer/:id/contracts, product pages",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "contracts",
+          "flow": "Fremdvertrag detail: Sparten/Schaeden cards, document upload",
+          "routes": "/customer/:id/contract/:cid/detail",
+          "coveredBy": "core-b/contract/contract-detail-sparten-schaeden.cy.ts, core-b/contract/contract-detail-document-upload.cy.ts",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "contracts",
+          "flow": "Fremdvertrag detail: risk tables + info, Neuberechnung button",
+          "routes": "/customer/:id/contract/:cid/detail",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "contracts",
+          "flow": "Insure-permission gating (HVA/SVA routes, product dialog, API 403)",
+          "routes": "contract create routes",
+          "coveredBy": "singletons/permissions/contract-insure.cy.ts",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "products",
+          "flow": "Servo (4), Callidus (5), Hotelkonzept, Bau+Excedent: persistence, pipeline, full saga",
+          "routes": "/customer/:id/contract/create, :cid/edit",
+          "coveredBy": "servo/*, callidus/*, hotelbau/* (persistence, pipeline, flows)",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "products",
+          "flow": "ARAG Familien/60plus/Verkehr Antrag, Praemie, signatures, takeover",
+          "routes": "/customer/:id/contract/create, :cid/edit",
+          "coveredBy": "arag/flows/* (5 specs, dev/staging only, real PrePROD)",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "products",
+          "flow": "ARAG 60plus Hausantrag block (Paket, SB, Bausteine, Liegenschaft add/remove, Mietwert)",
+          "routes": "/customer/:id/contract/create",
+          "coveredBy": "none (0/24 hooks)",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "products",
+          "flow": "Contract base data: begin/end pickers, Hauptfaelligkeit",
+          "routes": "/customer/:id/contract/create",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "products",
+          "flow": "Linked risk select edit/info; document card upload on product page",
+          "routes": "/customer/:id/contract/create, :cid/edit",
+          "coveredBy": "product configs + hotelkonzept/arag flows (partial)",
+          "gap": "partial",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "offers",
+          "flow": "HVA/SVA editor auto-save, request offerts, compare, Varias sign, accept",
+          "routes": "contract/hva|sva/create, :cid/hva|sva[/edit]",
+          "coveredBy": "svahva/contract/contract-autosave-svahva.cy.ts, svahva/flows/bpp-hva|sva-contract-e2e-flow.cy.ts",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "offers",
+          "flow": "Public HVA/SVA insurer offert upload PAGE (flows POST the API directly)",
+          "routes": "/public/hva/offert/:id, /public/sva/offert/:id",
+          "coveredBy": "none (support/bpp-ausschreibung-flow-helpers.ts:478-534 bypasses the page)",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "offers",
+          "flow": "Public upload pages error states: invalid/spent token, conflict, error, retry (Callidus, Hotelkonzept, Bau, HVA, SVA, polizze)",
+          "routes": "/callidus/offert-upload, /callidus/polizze-upload, /hotelkonzept/offert-upload, /bau-haftpflicht/offert-upload, /public/hva|sva/offert",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "offers",
+          "flow": "Offert PDF download, comparison PDF generate/close, request-offer dialog extras",
+          "routes": "HVA/SVA/Callidus detail pages",
+          "coveredBy": "none / partial",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "offers",
+          "flow": "SVA money helpers: BU berechnen+uebernehmen, VS fast-fill, erste Zeile uebertragen, Tresor",
+          "routes": "contract/sva/create, :cid/sva/edit",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "neuberechnung",
+          "flow": "Send stored Cheggnet calculation to a Stella person",
+          "routes": "/customer/:id/risk/:rid/cheggnet-berechnung/:calcId",
+          "coveredBy": "core-b/contract/cheggnet-send-to-customer.cy.ts",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "neuberechnung",
+          "flow": "New Cheggnet calculation: Deckung + Fuehrerschein forms, start, ranking, nicht-enthalten, links, empty/error",
+          "routes": "/customer/:id/risk/:rid/cheggnet-berechnung, /customer/:id/contract/:cid/neuberechnung",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "neuberechnung",
+          "flow": "KFZ Beratungsprotokoll dialog from a ranking line (sections, Abweichungen, submit)",
+          "routes": "cheggnet-berechnung pages",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "neuberechnung",
+          "flow": "Entry points: risks page action, contract list menu, Fremdvertrag button, :cid/neuberechnung linked-risk lookup",
+          "routes": "/customer/:id/contract/:cid/neuberechnung",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "neuberechnung",
+          "flow": "Customer Cheggnet calculation list: filters, reset, open detail",
+          "routes": "/customer/:id/cheggnet-calculations",
+          "coveredBy": "none",
+          "gap": "missing",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "wishes-and-needs",
+          "flow": "Company W&B form; private overview, questionnaire (save, chapters, reload), evaluation, close",
+          "routes": "/customer/:id/wishes-and-needs[/...]",
+          "coveredBy": "core-a/customer/bpp-customer-wishes-and-needs*.cy.ts (3 specs)",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "wishes-and-needs",
+          "flow": "Onboarding with W&B and Kundenportal questionnaire round trip",
+          "routes": "onboarding dialog, Kundenportal",
+          "coveredBy": "core-b/flows/bpp-onboarding-wishes-and-needs-e2e-flow.cy.ts, stella-kundenportal/wishes-and-needs/wishes-and-needs-questionnaire.cy.ts",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "wishes-and-needs",
+          "flow": "Closing: request Maklervertrag / Abschlussvollmacht signature (never clicked: sends mail)",
+          "routes": "/customer/:id/wishes-and-needs/:wn/closing",
+          "coveredBy": "none (support/bpp-wishes-and-needs-evaluation-helpers.ts:23-24)",
+          "gap": "missing",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "wishes-and-needs",
+          "flow": "Closing: protocol signature -> marker placement -> multi-signature request",
+          "routes": "closing -> /customer/:id/sign-marker-placement",
+          "coveredBy": "marker page opened only (helper :28-29)",
+          "gap": "partial",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "wishes-and-needs",
+          "flow": "Questionnaire save-error retry, origin filter, read-only banner",
+          "routes": "/customer/:id/wishes-and-needs/:wn/questionnaire/:chapter",
+          "coveredBy": "none",
+          "gap": "partial",
+          "priority": "medium"
+        },
+        {
+          "app": "cockpit",
+          "area": "signing",
+          "flow": "GoSign request, marker placement, customer sign, Makler sign (old+new link), error/token states, re-request",
+          "routes": "/customer/:id/sign-marker-placement, /sign, /customer/:id/makler-sign/:fid, /makler-sign/:fid",
+          "coveredBy": "singletons/sign/brokernet-sign-flow.cy.ts, singletons/sign/brokernet-sign-rerequest-and-error-states.cy.ts",
+          "gap": "none",
+          "priority": "high"
+        },
+        {
+          "app": "cockpit",
+          "area": "signing",
+          "flow": "Marker page reset, canvas marker badges, Makler back-with-nothing",
+          "routes": "sign pages",
+          "coveredBy": "none",
+          "gap": "partial",
+          "priority": "low"
+        }
+      ],
+      "notes": [
+        "Map written to /home/alex/Entwicklung/bpp/handovers/2026-12-09-cypress-audit/map-cockpit-76.md (read-only mapping; no spec run, no worktree or commit for this step).",
+        "Code read at origin/development: brokernet-cockpit-ui e01f0e7e5 (2026-12-09 14:52 UTC), bpp-cypress 33d0f09 (2026-12-09 12:58 UTC). Fetched origin/development in both repos and read from a git archive copy in the scratchpad.",
+        "Coverage counts are heuristic (data-cy string grep); HVA/SVA and W&B closing selectors are built dynamically in specs and are undercounted. Gap ratings come from reading specs and helpers.",
+        "Top gaps: (1) Neuberechnung/Cheggnet calculation end-to-end incl. KFZ Beratungsprotokoll and all entry points; (2) public HVA/SVA insurer upload pages and the error/token states of all 6 public upload pages; (3) W&B closing signature requests (never clicked because they send mail; stub with cy.intercept); (4) ARAG 60plus Hausantrag block (stub praemienauskunft: real flows bind PrePROD Antraege).",
+        "Side note: core-b/consistency/browser-history-navigation.cy.ts:275 has an it.skip with a documented cockpit fix (canceledNavigationResolution: 'computed'); outside this area.",
+        "Assumption, not verified: the dev Cheggnet connector talks to the real Cheggnet, so new Neuberechnung specs should stub it like cheggnet-send-to-customer.cy.ts does."
+      ]
+    }
+  }
+]

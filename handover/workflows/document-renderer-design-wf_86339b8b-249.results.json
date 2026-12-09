@@ -1,0 +1,239 @@
+[
+  {
+    "label": "research:cms",
+    "phase": "Research",
+    "result": {
+      "facts": [
+        "Report written: /home/alex/Entwicklung/bpp/handovers/2026-12-09-document-renderer/research-cms.md (read at brokernet-document-cms origin/development f5ff3f9; the local working tree stays on main, which is 2 commits behind and 3 ahead).",
+        "brokernet-document-cms is a jsreport 4.15.0 server image plus an fs-store template workspace, data/brokernet-plattform/**/config.json + content.* (297 json, 111 handlebars, 55 js totalling 1,296 lines, 14 css, 18 png, 2 svg, 1 docx). Templates: 90 chrome-pdf (39 with linked sample data), 15 html partials, 1 docx.",
+        "The 'hosting docx' description is out of date. Commit 78c71cf (2024-11-17, BRO-448) removed the docx templates. Only 'Hotelkonzept Angebot.docx' (template 47HnCb2YEd) is left.",
+        "Templates are baked into the image (Dockerfile COPY data/brokernet-plattform) and the swarm compose files mount no volume, so Studio edits on dev/staging/main are lost on redeploy. Git is the only real source.",
+        "Editors: 121 non-merge template commits in total (83 in 2026, on 29 days). Authors are aklaffenboeck 55, Christoph Haslauer/chaslauer 65 and Martin 1, all developers, working through MRs. 24 of the 2026 template commits are co-authored by Claude.",
+        "The 38 entities added in 2026 have hand-picked shortids (bpMain01, bpWbMn01, mvPriv2M, einsVollmM); only 2 have Studio-style random ids. My reading: new work is written as files, not in Studio.",
+        "CI is only build-typescript-image + deploy-to-swarm (stack per branch). There is no render or lint job in the repo's .gitlab-ci.yml. The version in package.json is bumped by hand.",
+        "bpp-backend resolves templates by jsreport shortid from BrokernetFileJsReportLinkEntity rows, and pdfOperations/data links inside templates are shortids too. A move must keep the shortids as keys.",
+        "Every entry template has a linked sample data entity: all 29 rows of bpp-js-report-connector/README.md:72-104, plus mvPriv2M and bpWbMn01 (data bpWbDt01).",
+        "Traefik serves jsreport.go-plattform.at, documents.go-brokernet.at and documents.go-plattform.at from one container (docker-compose.main.yml:23). No local checkout references documents.go-*.",
+        "fonts/ ships 4 Calibri ttf with no licence file. Inter has Inter-LICENSE.txt.",
+        "callidus/beforeRender.js/content.js:9 falls back to the dev host https://bpp.dev.go-plattform.at/i18n/de.json when the Language-File-Url header is missing.",
+        "Open CMS branches with content: feature/BRO-1307 (2026-11-03, 1 commit), feature/BRO-1082-private-risikoliste (2026-08, 2), feature/callidus-selbstbehalt (2026-07, 3; possibly already on development).",
+        "Context7: the jsreport fs-store README says it 'supports editing templates in the external editors and browser's live reload and preview'. Handlebars.Net offers Handlebars.Create isolated environments and a FileSystemPartialTemplateResolver."
+      ],
+      "recommendations": [
+        "Archive brokernet-document-cms after the switch. Move data/brokernet-plattform/ unchanged (same fs-store layout, same shortids) into bpp-document-renderer/templates/, with a small loader keyed by shortid. The compare harness then renders identical files, and bpp-backend link rows stay valid.",
+        "Convert to a cleaner per-template manifest only after the switch is proven, as a separate step.",
+        "Import the template git history (git subtree or filter-repo; not tried) and freeze or protect the CMS branches at copy time, so no late fix is lost.",
+        "Replace the Studio live preview with (a) a local watch mode that recompiles on save and re-renders and (b) a dashboard 'Vorschau' view: pick a template and a sample or past payload, render, then show the PDF inline with timings.",
+        "Replace the Studio profiler with the requested dashboard grids: last renders (25 rows, created desc), failed renders, re-render. Store per render: shortid, template git sha, rendered HTML, step timings and error.",
+        "Do not carry over configs/*, jsreport.license.json, jsreport.config.json or the docReader user. They hold committed secrets. Rotate them if they are still used, because archiving keeps them in history.",
+        "Add docs/templates.md (Audience: both) to the new repo: how to add a template, the shortid rule, the sample-payload rule, the watch command and the compare command.",
+        "Check the Traefik access logs for documents.go-brokernet.at and documents.go-plattform.at before switching off the jsreport stack."
+      ],
+      "questions": [
+        "Archive the CMS repo and move templates into bpp-document-renderer/templates/ (recommended), or keep the CMS as a template-only repo consumed at build time?",
+        "Keep the jsreport fs-store template layout for the switch (recommended), or convert to a new manifest format now?",
+        "Are documents.go-brokernet.at and documents.go-plattform.at still used by anyone (old-brokernet, mail links, customers)?",
+        "Drop the leftover docx template hotelkonzept-angebot-template (47HnCb2YEd)?",
+        "Calibri ships without a licence file: may the new image ship it, or switch to a free metric-compatible font (this breaks the 1:1 compare for those documents)?",
+        "Open CMS branches BRO-1307, BRO-1082 and callidus-selbstbehalt: merge before the freeze, or redo in the new repo?",
+        "Stored payloads for re-render contain customer personal data. Which retention and stages? Recommended: dev + staging only, 7-14 days; main stores metadata only.",
+        "Does anyone besides the three developers (for example a business user on dev Studio) edit or try templates?",
+        "JS helpers (55 files, 1,296 lines): port to C# helpers (authors then write C#) or run them in a .NET JS engine? Not researched here; this belongs to the renderer research."
+      ],
+      "risks": [
+        "Calibri licence (my assumption, not verified) applies to today's image and to the new one alike.",
+        "A template fix merged into the CMS between the copy and the switch would be lost unless the CMS is frozen or CI blocks new commits.",
+        "Sample payloads are smaller than production payloads. The 1:1 claim also needs real captured payloads, and it is unverified whether the samples cover all template branches.",
+        "Templates make network calls during render (logo/map inlining, i18n fetch). callidus beforeRender falls back to the dev i18n URL when the header is missing; the effect on staging/main is unverified.",
+        "Committed secrets (configs/jsreport.config.*.json, jsreport.config.json, jsreport.license.json, docReader/config.json password hash) stay in the archived repo's history.",
+        "Changing the template key away from jsreport shortids would force a migration of BrokernetFileJsReportLinkEntity rows on every stage.",
+        "Authors lose Studio's ready-made preview and profiler until the watch mode and dashboard preview exist."
+      ]
+    }
+  },
+  {
+    "label": "research:leak",
+    "phase": "Research",
+    "result": {
+      "facts": [
+        "Wrote /home/alex/Entwicklung/bpp/handovers/2026-12-09-document-renderer/research-leak.md (199 lines). It is read-only research and contains no secret values.",
+        "jsreport config, the same on all stages: 2 workers (configs/jsreport.config.main.json:34), maxOldGenerationSizeMb 768 per worker (:36), chrome-pool with 1 browser per worker (:58-59), killOnClose not set, reportTimeout 90000 (:32; it was 60000 before commit 307616f on 2026-11-16), profiler keeps 200 profiles (:68-70). Each compose file sets memory 2g (docker-compose.*.yml:16) and has no healthcheck.",
+        "Staging was still on 5380370 during the 2026-11-18 nightly, which has neither jsreport 4.15.0 nor the tuning. That run therefore used 4.6.0 with the 60 s reportTimeout. Checked with git merge-base; whether each merge was deployed right away is unverified.",
+        "The 11-18 durations of 62/126/192 s, and the 10-31 pattern of '1, 2 or 3 x 63s', match 1 to 3 connector attempts that each hit jsreport's 60 s timeout. Sources: nightly-e2e-2026-11-18/backend-staging.md:22-30 and cypress-103-investigation.json.",
+        "The connector retries jsreport's 400 'timed out' answer: JsReportDownloadService.java:293-311 and :325-330, 2 retries, 240 s budget (:65). Under overload this triples the load. The connector's own comment says it is unproven that jsreport cancels a render when the client disconnects (:289-290).",
+        "bpp-backend gives the connector client a 5 min timeout (ConnectorJsReportServiceExtensions.cs:31). The connector sets a 120 s response timeout and a 10 s connect timeout (JsReportConnectorApplication.java:27,35).",
+        "jsreport docs say there is one Chrome per worker thread, reused (jsreport.net/learn/chrome-pdf). The chrome-pool code queues extra tasks without any limit (Context7 chromePoolStrategy.js).",
+        "Per Context7 (jsreport-chrome-pdf README, master), killOnClose defaults to false, and without it a browser can outlive its worker after a timeout or cancel. I did not verify whether 4.15.0 already has this option.",
+        "On the jsreport forum (topic 3529, 4.12.0 on Docker), a user measured memory growing linearly with renders (about 56 MiB per 1000 after warm-up). The maintainer's answer is that Chrome/Node release memory lazily, and a 500m limit ran 10,000 renders without OOM. The thread names no fix version.",
+        "Correction to the scout: the connector always sends a per-stage Language-File-Url header (JsReportDownloadService.java:204-213, application-*.yml:10). The hard-coded dev URL in callidus/beforeRender.js:9 is only a fallback. The script still downloads the whole i18n file on every render (de.json is 609,984 bytes), while the templates use only about 10 keys.",
+        "inline-remote-images.js runs on every render: 5 s deadline, 5 MB cap, 3 redirects, images inlined as base64 (content.js:19-23,89).",
+        "pdf-utils: 29 merge and 24 prepend operations across 30 templates, at most 2 nested operations per entry template. One request is therefore about 1 to 3 Chrome renders.",
+        "The fleet's OTel setup exports logs and traces only, no metrics (bpp-shared-template Program.cs:66). The template already has /health/live and /health/ready (Program.cs:225-230).",
+        "No data proves the memory leak: no jsreport logs in Loki, no service memory metrics in Mimir (memory note grafana-telemetry-api-access), and no docker stats or OOM record in any handover I found."
+      ],
+      "recommendations": [
+        "Recycle the browser pool: start with 2 browsers. Replace a browser after 200 renders, above 600 MB RSS, or after any timeout or crash. Hard-kill the process tree if it has not closed gracefully within 5 s.",
+        "Use a new browser context per render and close it in finally (per the Playwright and PuppeteerSharp docs via Context7).",
+        "Give each render a 30 s deadline covering the whole pipeline, tied to HttpContext.RequestAborted, and pass the CancellationToken and protocol timeout into every Chrome call.",
+        "Bound concurrency: a semaphore sized to the pool, at most 10 queued renders and 10 s of queue wait. Beyond that, answer 503 with Retry-After at once.",
+        "Retry only on 503 or connect errors, at most once, and never on a timeout. Lower the backend client timeout from 5 min to about 60 s (needs a decision because it touches bpp-backend).",
+        "Allow no network inside Chromium: block every request. Fetch logo and map images in .NET (5 s, 5 MB, 3 redirects, 10 min cache). Load i18n once and cache it instead of downloading it on every render.",
+        "Do merge and prepend in .NET with a PDF library where possible. A second Chrome pass for page numbers counts against the same deadline and pool slot.",
+        "Set a .NET GC heap hard limit and keep the 2 GB container limit to start. Add a compose healthcheck backed by a canary render every 60 s: 3 failures in a row turn liveness red.",
+        "Telemetry: one trace span and one structured log line per render, with queue wait, render ms, pages, bytes, browser id, render count and outcome. Add OTel metrics only if the fleet decides to.",
+        "Load-test with 2,000 mixed renders at 2, 4 and 8 parallel callers, against both the new service and a local jsreport baseline. Pass: no RSS growth trend across recycles, p95 under 5 s at 4 parallel, zero timeouts at 2 parallel."
+      ],
+      "questions": [
+        "May the renderer project change the bpp-backend HttpClient timeout (5 min to about 60 s) and its retry rule, or should the backend change only the base URL?",
+        "The fleet has no OTel metrics. Should this service add them (new Mimir usage), or stay with traces, logs and the dev dashboard?",
+        "Where should i18n come from: bundled into the renderer image, or fetched from bpp-backend with a cache?",
+        "Can someone with Portainer or SSH capture `docker service ps` (restarts, OOMKilled) and `docker stats` for <stage>_jsreport over one day, so the leak has a baseline number?",
+        "Is async rendering for the product pipelines in scope? Today run-product-pipeline renders and mails PDFs synchronously inside the request."
+      ],
+      "risks": [
+        "The 'memory leak' is unproven by data. If the real cause is overload (2 workers, timeouts amplified by retries, nightlies overlapping on node hetzner), a new renderer with the same parallelism and the same callers can show the same 504s.",
+        "Chromium stays in the stack (Handlebars.Net with Playwright or PuppeteerSharp), so its slow memory growth moves into the new service. Recycling and limits contain it but do not remove it.",
+        "The recycle thresholds and the 30 s deadline are starting values, not measurements. They must come from the load test.",
+        "Playwright .NET's way to hard-kill the browser process was not verified this session (PuppeteerSharp exposes Browser.Process). This may weigh on the library choice.",
+        "Dropping the per-render i18n download changes behaviour if the translations change between deploys. The cache or bundle needs a refresh path.",
+        "Lowering the backend timeout and removing timeout retries can turn today's slow successes into fast failures unless capacity (pool size) is right."
+      ]
+    }
+  },
+  {
+    "label": "research:libs",
+    "phase": "Research",
+    "result": {
+      "facts": [
+        "Wrote /home/alex/Entwicklung/bpp/handovers/2026-12-09-document-renderer/research-libs.md (174 lines, Audience line at the top). Read-only otherwise: no repo changes, no pushes, and no secret values read or printed.",
+        "PDFsharp changed licence: 6.2.4 (2026-01-06) is the last MIT release. 6.5.0 (2026-10-14) and 7.0.0-preview-2 are AGPL-3.0-only (NuGet registration and nuspec). The 6.5 readme requires PdfSharpLicense.SetAgplLicense() or a paid key. The brief's assumption 'PDFsharp 6 MIT' only holds for pinned 6.2.4.",
+        "The fleet already pins PDFsharp [6.2.4] for this reason: bpp-backend.worktrees/bro1339-combined/.../BPP.Backend.NET.Customer.csproj:54-59, which also adds Pkcs 10.0.13 because 6.2.4 brings in a vulnerable 8.0.1.",
+        "Licences, verified via nuspec and the GitHub API: Handlebars.Net 2.5.0 MIT; PuppeteerSharp 26.0.0 MIT; Microsoft.Playwright 1.65.2 MIT; PdfPig 0.1.16 Apache-2.0; PDFtoImage 6.0.0 MIT; bblanchon.PDFium 160 Apache-2.0; SkiaSharp MIT; qpdf Apache-2.0. Excluded: iText (AGPL), QuestPDF (source-available), ImageSharp (Six Labors Split licence, commercial above $1M revenue for direct use). Docnet.Core is MIT but stale (last push 2024-05-13).",
+        "Template config scan (98 parseable template configs): 89 handlebars+chrome-pdf, 8 html, 1 docx. Options used are only format, margins, printBackground (73) and mediaType print (3). No displayHeaderFooter, headerTemplate, footerTemplate, waitForJS, landscape or scale.",
+        "pdfOperations: 29 merge with mergeWholeDocument and 24 prepend. No append, renderForEveryPage or mergeToFront, so merges go to the background (jsreport.net/learn/pdf-utils).",
+        "Built-in jsreport helpers the templates call: childTemplate 75x (relative paths; 12 template names are not unique, so the resolver must work by path), asset 53x (CSS raw, images as dataURI), $pdf.pages in 11 header-footer templates, and pdfAddPageItem with no arguments 3x.",
+        "The 55 helper .js files sort as: 14 empty, 30 trivial port, 8 need work, 3 jsreport-specific scripts (callidus beforeRender i18n download, inline-remote-images, ensure-utf8-charset).",
+        "The 8 'needs work' files involve: JS toFixed and de-DE formatting, formatDate defined 4 times with different behaviour per scope, local time zone, a mutable helperVar counter, JS ==/!== and null+number coercion, and Intl.DateTimeFormat.",
+        "Playwright .NET runs a bundled Node.js driver process over stdio (StdIOTransport.cs, ROLLING.md). PuppeteerSharp talks CDP directly from .NET and exposes Browser.Process and ProtocolTimeout (default 180000). Neither has a built-in browser pool. jsreport chrome-pool is built on puppeteer.launch with numberOfWorkers.",
+        "jsreport chrome-pdf produces tagged PDFs by default (jsreport.net/learn/chrome-pdf). Playwright's Tagged defaults to false."
+      ],
+      "recommendations": [
+        "Stack: Handlebars.Net 2.5 with one environment per helper scope (global, then folder, then template) -> PuppeteerSharp with its own pool (incognito context per render, recycle by render count or RSS, hard timeouts, health probe) -> PDFsharp pinned [6.2.4] for prepend, merge and metadata, with qpdf --underlay as fallback -> harness on PdfPig (text) plus PDFtoImage/SkiaSharp (raster diff).",
+        "Add a hold row for PDFsharp [6.2.4] in bpp-update-nuget-packages so no bump pulls in the AGPL 6.5+.",
+        "Bind templates to a JSON tree (JsonNode/JObject), not typed DTOs. Port the helpers with explicit JS semantics (toFixed rounding, falsy rules, loose vs strict equality, null coercion).",
+        "Set Tagged=true and keep the --no-sandbox, --disable-dev-shm-usage and --disable-gpu args, so output and text extraction match jsreport.",
+        "First spike, in order: (1) PDFsharp 6.2.4 background overlay; (2) Handlebars.Net on JsonNode plus the 'getTotalPages.. / $pdf.pages' token; (3) Maklervertrag Privat 2.0 rendered end to end on both sides and diffed; (4) a 2-hour load test with an RSS chart.",
+        "Measure the noise floor first: render each template twice on each side before setting the raster threshold, because Chromium versions differ."
+      ],
+      "questions": [
+        "Q1: For merge and overlay, primary tool PDFsharp pinned 6.2.4 (MIT, frozen, already used in the fleet) or qpdf CLI (Apache-2.0, maintained, native process per render)?",
+        "Q2: PuppeteerSharp (recommended: no Node, direct process handle, closest to jsreport) or Playwright .NET (Microsoft-backed, adds a Node driver process)?",
+        "Q3: Harness payloads: only the 19 CMS sample-data entities, or also real connector request bodies captured from dev/staging? Capturing needs connector logging, which is a write to a stage and needs your go.",
+        "Q4: Drop the docx template hotelkonzept-angebot-template from scope? It has no caller.",
+        "Q5: Docker base: own Dockerfile with Chromium plus the Calibri/Inter fonts on top of the ci-components .NET image, or the mcr.microsoft.com/playwright/dotnet image?"
+      ],
+      "risks": [
+        "R1: PDFsharp 6.2.4 is frozen at the last MIT release. A routine bump would pull in AGPL.",
+        "R2: Handlebars.Net dialect gaps. Odd tokens ('getTotalPages.. / $pdf.pages', $-prefixed paths), #if truthiness and ../@index are not verified as parity with handlebars.js. Only the harness proves it.",
+        "R3: Helper semantics are the most likely source of text diffs: JS rounding and coercion, container time zone (no TZ in the Dockerfile; UTC is an assumption), the order in which helper scopes override each other, and whether the helperVar counter resets per child template (unverified).",
+        "R4: Raster noise from the Chromium version gap. The Chromium version bundled with jsreport 4.15.0 was not checked.",
+        "R5: A new Chromium host does not remove the leak class by itself. Recycling and RSS limits must be load-tested before cut-over. All pool numbers are assumptions.",
+        "R6: Background merge (jsreport default without mergeToFront) is not yet shown to work with PDFsharp 6.2.4, whose XGraphics draws on top. qpdf --underlay is the fallback.",
+        "Count mismatch: the scout reported 106 templates; this scan found 98 parseable template configs. Not resolved."
+      ]
+    }
+  },
+  {
+    "label": "research:templates",
+    "phase": "Research",
+    "result": {
+      "facts": [
+        "Written: /home/alex/Entwicklung/bpp/handovers/2026-12-09-document-renderer/research-templates.md (read-only research; code read at origin/development: CMS f5ff3f9, connector 35b717f, backend df5d5fc79, shared d40c0288, stella 0754971; the local CMS checkout is on main, which lacks the W&B templates, so origin/development was exported to scratch with git archive)",
+        "There are 31 entry templates (30 JsReportFileType values; MaklervertragPerson has two versions, WfOnFg- 1.0 and mvPriv2M 2.0), 18 pdf-operation templates (7 covers, 11 header-footers) and 54+ child templates. Dead and not reached from any entry: 5chuYLf (callidus/skipper-rechtsschutz/common/main) and the docx template 47HnCb2YEd",
+        "All live templates use Handlebars with the chrome-pdf or html recipe. jsreport-only features in use: childTemplate (82 calls, via htmlTemplate in global helper.js:1-7), asset (55 calls, all paths resolve), 55 pdf-utils merge/prepend operations (every merge is mergeWholeDocument), $pdf.pages only for 'Seite X von Y' in 11 header-footers, 2 pdfAddPageItem calls with no argument whose items nothing reads, and 3 scripts (inline-remote-images, ensure-utf8-charset, callidus/beforeRender)",
+        "Operation order differs between sibling templates (prepend-then-merge vs merge-then-prepend, e.g. Servo Garantie and some BVS/Skipper customer templates), so header/footer and page numbering differ per template. ab5ojLf (CustomerSignedBvsHaftpflicht) has no header-footer merge at all (callidus/haftpflicht/bvs-datenblatt-customer/main/config.json:24-30)",
+        "Helpers: 55 .js files, 1,296 lines, 96 distinct function names. Some names are defined more than once with different behaviour: global formatCurrency(0) gives '-' but the beratungsprotokoll version gives '0,00 €'; formatDate has 4 different implementations, and the global one uses the server's local time zone. The jsreport compose files set no TZ",
+        "Syntax trap: 11 header-footers use {{getTotalPages.. / $pdf.pages}}. Whether Handlebars.Net parses this the same way as Handlebars.js is unverified",
+        "Only Callidus is localized (23 handlebars files read localization). callidus/beforeRender.js fetches de.json from the Language-File-Url header, which the connector always sets to <stage frontend>/i18n/de.json (JsReportDownloadService.java:205-212), and fails the render if the fetch fails",
+        "Fonts in the image: Calibri (4 files, no licence file in the repo; used by Callidus, Servo and Ausschreibung CSS) and Inter (with Inter-LICENSE.txt). 15 places use the system font stack (-apple-system ... sans-serif), so the actual font depends on the jsreport base image's fontconfig",
+        "Template id: callers send {template:{shortid}, data}. Every connector service method is a pass-through, so the endpoint fixes only the DTO schema, not the template. The backend resolves the shortid via ConnectorJsReportTemplateResolverService.cs:53-71 (current version from js_report_document_versions; tenant link before global link, then newest). Tenants can change their shortids via PUT api/tenants/{id}/jsreport-template-links",
+        "The connector has 34 documented create-* routes plus 1 hidden alias (5 ausschreibung + 2 beratungsprotokoll + 4 broker-document + 15 callidus + 8 servo), not 33 as the task text says. The backend NSwag client has 34 methods and calls 26 of them. No backend caller: servo create-preview-* (4), callidus create-bvs, create-skipper-haftpflicht, create-skipper-rechtsschutz, create-customer-charter. Servo preview and signed renders both go through create-{bike,...}; only the shortid differs",
+        "Backend [Explicit] render tests cover every type except BeratungsprotokollKfz and W&B (30 test methods, synthetic data from JsReportTestEntityBuilder). CMS sample data exists for all 31 entries but is partly stale against the DTOs (e.g. the Servo bike sample fields do not match JsReportServoBikeCommand)",
+        "bpp-stella's jsreport client is used only by a test controller, and its method names (CreateSvaVergleichAsync etc.) do not match the current connector routes"
+      ],
+      "recommendations": [
+        "Keep shortids as the template key in bpp-document-renderer: a manifest generated once from the CMS config.json files (folder, chrome options, pdfOperations in exact order, helper scopes). Then the backend, the DB links and tenant overrides need no change; only the connector base URL changes. Return 404/422 for unknown shortids and record them as failed renders in the dev dashboard",
+        "Keep all 34 routes and the OpenAPI shape 1:1 in phase 1. Drop the 8 routes with no caller later, with a client regeneration",
+        "Get golden fixtures by running the 30 backend [Explicit] tests locally through the local connector, with a recording proxy between connector and jsreport. Store the request body, Language-File-Url, the de.json used and the jsreport PDF. Add KFZ and W&B fixtures from their CMS samples after checking them against the DTOs. Per template: F-full, F-min, F-long (multi-page), F-img-fail, and for Callidus also F-i18n-fail",
+        "Porting order: step 0 spike einsVollmM (asset, image inlining, merge with $pdf.pages, getTotalPages syntax, fonts) -> Abschlussvollmacht, Hotelkonzept, Maklervertrag x3 -> Servo 8 (prepend, both operation orders, Calibri) -> Charter Polizze (i18n, time zone) -> Callidus 10 (childTemplate) -> KFZ and W&B (html modules, Inter, helper collisions) -> HVA and HVA Vergleich -> SVA Vergleich and SVA (largest, slowest)",
+        "Port helpers per template render in the same scope order as jsreport. Pin every name collision and every JS number/date/locale behaviour (toFixed, de-DE thousands separator, Intl, local time zone) with unit tests against jsreport output. Keep ICU in the image (no InvariantGlobalization)",
+        "Keep known quirks for parity in phase 1 (ab5ojLf without header/footer, UTC formatDate, Callidus failing when de.json cannot be loaded) and fix them later as visible changes",
+        "Before building, check which fonts jsreport actually embeds (pdffonts on jsreport output) and install the same fallback fonts in the new image"
+      ],
+      "questions": [
+        "Move the templates into bpp-document-renderer and archive brokernet-document-cms after cut-over? research-cms.md recommends yes, and the template-side findings agree.",
+        "May I give you a read-only pgAdmin SQL per stage to list the shortids and versions actually used in brokernet_file_js_report_links and js_report_document_versions (including tenant overrides and whether MaklervertragPerson is on 1.0 or 2.0)?",
+        "Keep shortids as the render key (recommended, no backend/DB change), or move to JsReportFileType+version keys later?",
+        "Keep these for parity in phase 1: ab5ojLf without header/footer, the UTC time zone in Callidus formatDate, and render failure when de.json cannot be loaded?",
+        "Do we have a licence that allows shipping Calibri in our Docker image? If not, switch to Carlito (unverified metric-compatible OFL font) and accept a raster diff?",
+        "Is a local recording proxy with synthetic test data enough as the golden fixture source, or should anonymised stage payloads be added too?",
+        "Drop in the new service: the 8 connector routes with no caller, the hidden create-vollmacht alias, 5chuYLf and the docx template 47HnCb2YEd?"
+      ],
+      "risks": [
+        "Unverified whether Handlebars.Net parses {{getTotalPages.. / $pdf.pages}} the same way as Handlebars.js (11 header-footers); the fallback is to rewrite it to @root.$pdf.pages, proven by the compare harness",
+        "Unverified which helper definition wins when global, folder and template scopes define the same name. Wrong precedence changes the output (e.g. formatCurrency(0) gives '-' vs '0,00 €')",
+        "If the fonts differ (system-stack fallback or Calibri) from what jsreport embeds, the raster diff fails across many templates. Calibri licensing is unclear for an open-source image",
+        "CMS sample data is partly stale against the connector DTOs. Fixtures built from it can pass while hiding fields that are never filled",
+        "Callidus output depends on the frontend's deployed de.json at render time. Compare runs must pin one de.json file",
+        "Tenant overrides can point a type to a shortid outside the default seed. The manifest must cover every shortid actually used per stage",
+        "KFZ and W&B have no backend render test, so their fixtures rest on CMS samples until they are checked against the DTOs",
+        "Not verified this session: jsreport's default chrome format, whether chrome settings of child templates are ignored, whether jsreport uses linked sample data when a request has no data, Carlito metrics and licence"
+      ]
+    }
+  },
+  {
+    "label": "design",
+    "phase": "Design",
+    "result": {
+      "summary": [
+        "I wrote DESIGN.md and QUESTIONS.md in /home/alex/Entwicklung/bpp/handovers/2026-12-09-document-renderer/. Both start with an Audience line. I wrote nowhere else, created no repo, pushed nothing, touched no stage and copied no secret value.",
+        "Architecture: a new net10.0 repo, bpp-document-renderer, built from bpp-shared-template the same way as bpp-chat. It keeps the connector contract, so bpp-backend and bpp-stella only change the base URL. The render path is Handlebars.Net 2.5, then PuppeteerSharp 26 with its own browser pool, then PDFsharp pinned to [6.2.4] (6.5+ is AGPL), with qpdf --underlay as the fallback. The compare harness uses PdfPig and PDFtoImage. All of these are MIT or Apache-2.0, so nothing source-available is needed.",
+        "Correction to the task text: the connector has 34 documented create-* routes plus 1 hidden alias, not 33. The backend calls 26 of them and 8 have no caller. Phase 1 keeps all of them and serves the frozen OpenAPI file, checked by a contract test.",
+        "Template key: shortids stay the key. The templates move unchanged (same fs-store layout) into templates/. Tenant resolution stays in bpp-backend (ConnectorJsReportTemplateResolverService), so no change is needed to the DB link rows or the tenant overrides. At startup a catalog check fails on any duplicate shortid or reference that does not resolve.",
+        "Memory leak and slowness: renders get a bounded queue that answers 503 fast when full, and a 30 s deadline that is linked to RequestAborted. Browsers are recycled after 200 renders, above 600 MB RSS, or after any timeout, with a hard kill if they do not close. Chromium gets no network access: images and i18n are fetched in .NET and cached. A canary render backs /health/live and the compose healthcheck. A load test with pass criteria runs before go-live. All numbers are starting values, not measurements.",
+        "Safe switch: each stage runs in one of three modes. Proxy forwards to jsreport (replaces the connector). Shadow answers with jsreport's PDF, renders its own copy in the background and stores only the diff scores. Primary answers with its own PDF. Rollback is a config change.",
+        "Dev dashboard follows the dashboard-template decisions: Quick/Expert, German with umlauts, every grid auto-loads 25 rows created desc. The 7 Quick-view questions: last renders, failed renders, re-render, preview with sample data, health/pool, slow templates, comparison with jsreport. Expert tabs: Renders, Vorlagen, Pool, Vergleich, Konfiguration. Render records go into a bpp-shared entity document_renders, created by a bpp-shared migration. Payload policy (recommended): dev and staging keep payload and failed HTML for 14 days; main keeps metadata only. PDFs are never stored.",
+        "Migration plan with a check per phase: P0 decisions and baseline, P1 spike, P2 scaffold in Proxy mode, P3 harness, P4 template port in 7 steps, P5 dashboard, P6 load test, P7 shadow on dev and then staging, P8 switch per stage, P9 decommission jsreport, the Java connector and the CMS. Estimate: about 45-65 developer days, plus 2-4 weeks of calendar time in shadow mode.",
+        "CMS verdict: archive brokernet-document-cms after P9. Its open branches must be merged or closed before the template freeze. From the freeze on, the jsreport image should read templates/ from the renderer repo, so there is one source until main switches.",
+        "New options I found this session, both unverified: (a) run the real handlebars.js with the original JS helpers inside Jint. Context7 shows Culture/TimeZone options and execution limits; licence, de-DE formatting and speed are not checked. This could remove the 96-function helper port and the Handlebars.Net parse risk, so I propose a half-day check in the spike. (b) The fleet base image is Alpine. PuppeteerSharp's downloaded Chromium is probably a glibc build, so the plan uses Alpine's chromium package via LaunchOptions.ExecutablePath (confirmed in Context7). The spike compares its raster noise with a Debian base."
+      ],
+      "questions": [
+        "Q1 Repo and project names: bpp-document-renderer / BPP.DocumentRenderer.NET (recommended) or bpp-doc-renderer? You need to create the GitLab repo.",
+        "Q2 brokernet-document-cms: archive it and move the templates with history into the new repo (recommended), keep it as a template-only repo the renderer pulls at build time, or convert the templates there?",
+        "Q3 Engine: decide in the spike between Handlebars.Net + C# helper ports and handlebars.js + the original JS helpers in Jint (recommended: half-day check, default to Handlebars.Net if both pass), or pick one now?",
+        "Q4 Chromium base image: Alpine chromium package (recommended, chosen after the noise-floor run), Debian with Puppeteer-pinned Chrome, or the Playwright image?",
+        "Q5 Stored payloads (personal data): dev and staging 14 days, main metadata only (recommended); main also 72 h encrypted; or no payloads at all?",
+        "Q6 Calibri: do we hold a licence to ship it in the image? If not, switch to Carlito (recommended) and accept a raster diff on Callidus, Servo, HVA and SVA?",
+        "Q7 Keep the parity quirks in phase 1 (ab5ojLf without header/footer, UTC formatDate, Callidus failing when de.json cannot be loaded) and fix them later (recommended)?",
+        "Q8 May I give you a read-only pgAdmin SQL per stage that lists the linked shortids and versions, including tenant overrides?",
+        "Q9 Dead parts: skip the docx 47HnCb2YEd and 5chuYLf, keep all 34 routes plus the alias until decommission (recommended), or drop the 8 uncalled routes now?",
+        "Q10 OpenAPI: serve the frozen connector contract file plus a contract test (recommended), or port the ~120 Java DTOs to C# now?",
+        "Q11 Render API auth: internal swarm network only, like the connector (recommended), or a new service token?",
+        "Q12 Tenant and caller columns in the render grid: add optional backend headers later (recommended) or in the BaseUrl MR?",
+        "Q13 Shadow mode with real traffic: dev and staging only, 1-2 weeks each (recommended), also main, or no shadow mode?",
+        "Q14 OTel metrics for this service: no, the dashboard is enough (recommended), or the first Mimir metrics in the fleet?",
+        "Q15 May P8 lower the backend timeout from 5 min to about 60 s and retry only on 503, once (recommended), or should the backend change only the BaseUrl?",
+        "Q16 Open CMS branches BRO-1307, BRO-1082 and callidus-selbstbehalt: merge or close before the freeze (recommended), redo them in the new repo, or drop them?",
+        "Q17 documents.go-brokernet.at and documents.go-plattform.at: check the Traefik access logs before decommission (recommended), or do you know they are unused?",
+        "Q18 Merge tool: PDFsharp [6.2.4] with a qpdf fallback (recommended), or qpdf as primary?",
+        "Q19 Chromium driver: PuppeteerSharp (recommended) or Playwright .NET?",
+        "Q20 Callidus i18n: fetch de.json from the stage frontend, cached 15 min (recommended), bundle it into the image, or send the keys in the request later?",
+        "Q21 Async rendering for the product pipelines: out of scope (recommended) or in scope?",
+        "Q22 Can someone with Portainer or SSH capture docker service ps and docker stats for <stage>_jsreport over one day, as the memory baseline?",
+        "Q23 Does anyone besides the three developers try templates in Studio on dev?",
+        "Q24 Between the freeze and the main switch: the CMS image reads templates/ from the renderer repo (recommended), no template changes in that window, or changes made in both repos by hand?",
+        "Q25 Dashboard host: document-renderer[.dev|.staging].go-plattform.at (recommended) or another name?"
+      ]
+    }
+  }
+]

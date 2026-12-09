@@ -1,0 +1,63 @@
+[
+  {
+    "label": "apply",
+    "phase": "Apply",
+    "result": {
+      "done": [
+        "Two local commits, nothing pushed. Mirror commit 455eb2b is in the worktree /home/alex/Entwicklung/lipso/agentic-coding-knowledge.worktrees/skills-overlay (detached off origin/main f329c38). Canonical commit 34b9a7e is on main in /home/alex/Entwicklung/ai-dev-workflows.",
+        "Henry overlay: /home/alex/Entwicklung/lipso/agentic-coding-knowledge.worktrees/skills-overlay/install.sh now reads an optional SKILLS_OVERLAY setting, from paths.env or the environment. With it set, install.sh renders the shared bpp/skills/<name>/ first and then lays <overlay>/<name>/ on top, file by file. Without it, nothing changes. I tested three cases with a temp HOME: overlay set, no overlay, and an overlay folder that does not exist.",
+        "I did not change Henry's render step. skills_render lives in henry/bin/lib.sh, and that file is a copy of ~/claude-monitor that export-to-repo.sh overwrites with rsync --delete, so an edit in the mirror would be lost. The new bpp/skills/README.md documents the two steps Henry has to do on the Mac instead.",
+        "No henry/skills/ folder was created. All hunks in the 3 merged skills are generic (see hunk classification), so there is no Henry-only content yet.",
+        "Published the 'which skill when' README to bpp/skills/README.md from the draft. It adds a 'Henry overlay' section and corrects the bpp-run-integration-tests row now that the skill has the VERA guard. Every one of the 36 skill folders has an index row (checked).",
+        "Published the private page to personal-workflows/apittrich/skills/README.md. I corrected its known-issues line: I checked this session that away-mode, disk-check and stella-bump-version-staging-mr differ between live and the mirror.",
+        "Live ~/.claude/skills, bpp-release-staging: now has Henry's 4371f51 (Preflight checks staging merge rights instead of the Maintainer role), in SKILL.md, workflow.js and tests/test-workflow-shape.sh. tests/run.sh: 276 passed, 0 failed.",
+        "Live, bpp-promote-dev-to-staging: added d93343d (bpp-agent no longer listed as having no staging branch). 725502c (remove_source_branch=false) was already in live.",
+        "Live, bpp-check-translation-keys: replaced with Henry's fc7c649 rewrite, which adds lib/, references/, tests/ and workflow.js. tests/run.sh: all test files passed.",
+        "Live, bpp-create-mr: bpp-agent MRs now get ADD=bpp-agent only (step 6 code and the quick-reference row). The description is rewritten so it parses as YAML (488 chars).",
+        "Live, bpp-cleanup-merged-worktrees: description is now valid YAML and shorter (1272 to 528 chars).",
+        "Live, bpp-project-index and bpp-bump-shared-version: descriptions shortened (924 to 489 and 896 to 553 chars). The details I dropped are still in each SKILL.md body (checked with grep).",
+        "Live, bpp-run-integration-tests: added a VERA guard in 'Excluded repos', the step 2 hand-off, a stop condition and a line in the description. It never runs bpp-vera-connector integration or e2e suites, hands off to bpp-vera-prod-read-e2e, and lists VERA in fleet sweeps as SKIPPED.",
+        "Live, bpp-grafana-telemetry line 36 and bpp-go-health line 51: the 'no main telemetry' notes were stale, so I fixed them. Running grafana.sh labels today lists the stages development, staging, main and mac, and a count shows 10 services logged on main in the last 24 h.",
+        "Live, sync-my-skills: added the Henry overlay rule (never write henry/skills/, never copy an overlay over a copy, show it as a diff for the user to pick from) and a mirror-to-local drift check. The check renders the mirror's origin/main through git archive with your paths.env, ignores ~/$HOME path forms and __pycache__, and compares personal mirror copies with canonical. Also new: a quick-reference row and a red-flag line. I ran the snippet for real. Against the new mirror commit it shows only the known items: MIRROR-ONLY bpp-local-mail-pipeline, bpp-local-stack and bpp-tag-and-release, and personal away-mode and disk-check.",
+        "Added the same overlay and drift rule to canonical SYNC.md and to the mirror copy personal-workflows/apittrich/SYNC.md. The mirror's personal sync-my-skills/SKILL.md is now identical to live.",
+        "Sync contract checks: canonical is a literal copy of live (diff -rq is empty). The mirror's shared copies render back to match live; the only differences are ~ or $HOME against the literal home path. grep for '/home/' in bpp/skills and install.sh finds nothing. The secret scan only matched documented patterns: go-health's 'password = the single line of ~/.health_go_plattform' and sync-my-skills' own regex. Every add was by explicit path, and neither commit contains a TODO.",
+        "Your newest message ('and also qodana findings') is a rule for MR comments, which the main session handles. I made no change for it, and did nothing else outside the computed task."
+      ],
+      "commits": [
+        "agentic-coding-knowledge (mirror) 455eb2b, detached worktree /home/alex/Entwicklung/lipso/agentic-coding-knowledge.worktrees/skills-overlay, parent origin/main f329c38, not pushed. It changes: install.sh, bpp/skills/README.md, the SKILL.md of bpp-bump-shared-version, bpp-cleanup-merged-worktrees, bpp-create-mr, bpp-go-health, bpp-grafana-telemetry, bpp-project-index and bpp-run-integration-tests, the bpp-run-integration-tests README.md, personal-workflows/apittrich/SYNC.md, personal-workflows/apittrich/skills/README.md (new), and personal-workflows/apittrich/skills/sync-my-skills/SKILL.md.",
+        "ai-dev-workflows (canonical) 34b9a7e on main, not pushed. It changes SYNC.md and these skill folders: sync-my-skills, bpp-create-mr, bpp-cleanup-merged-worktrees, bpp-project-index, bpp-bump-shared-version, bpp-run-integration-tests, bpp-grafana-telemetry, bpp-go-health, bpp-release-staging, bpp-promote-dev-to-staging and bpp-check-translation-keys (adds lib/, references/, tests/ and workflow.js)."
+      ],
+      "hunkClassification": [
+        "Merge method: for each of the 3 skills I rendered the mirror at the last commit before Henry's edits (the merge base) and diffed it against live. Live had no edits of its own since then, apart from ~ or $HOME against the literal home path. So the 3-way merge comes down to classifying Henry's hunks. All of them are generic, so the shared copy keeps them unchanged and live and canonical take them.",
+        "bpp-release-staging 4371f51, SKILL.md phase table row 1: 'Maintainer rights' becomes 'merge rights on the protected staging branch'. GENERIC, because the check is correct for any account; the run only merges promotion MRs and never pushes staging.",
+        "bpp-release-staging 4371f51, SKILL.md install checklist: 'Maintainer in every promoted repo' becomes 'may merge into staging; Developer is enough where the protection allows Developers + Maintainers'. GENERIC, because it applies to your VM as much as to the Mac.",
+        "bpp-release-staging 4371f51, workflow.js preflight rules and Preflight step 3: check merge_access_levels from projects/<id>/protected_branches/staging instead of access_level >= 40. GENERIC. Henry ran into it because his service account is a Developer, but the check itself does not depend on Henry.",
+        "bpp-release-staging 4371f51, tests/test-workflow-shape.sh: 3 asserts (reads protected_branches/staging, checks merge_access_levels, no 'access_level >= 40'). GENERIC; they test the hunk above. 276 passed.",
+        "bpp-release-staging 4371f51, README.md prerequisites line: 'glab allowed to merge into staging'. GENERIC. It already sits in the shared copy, and live and canonical have no README.",
+        "bpp-release-staging 4371f51, henry/README.md: Henry's own docs. Out of scope for this merge; it stays in henry/ as Henry exports it.",
+        "bpp-promote-dev-to-staging 725502c: remove_source_branch=false on MR create, plus its explanation paragraph. GENERIC. It was already in live and canonical (merged 2026-11-30), so nothing changed.",
+        "bpp-promote-dev-to-staging d93343d, SKILL.md line 369: bpp-agent removed from the list of repos without a staging branch. GENERIC; it is a fleet fact, and the audit flagged the old live line as stale.",
+        "bpp-check-translation-keys fc7c649, SKILL.md and README.md rewrite (3 stores, scan + review workflow + planner/applier, exceptions and glossary): GENERIC. It runs for any developer, uses {{BPP_ROOT}} and the fleet manifest, and the README's 'bash 3.2 (macOS) and Git Bash' note is about portability, not a Henry requirement. The one Henry mention ('The Henry hub runs it weekly') is information only, so it stays.",
+        "bpp-check-translation-keys fc7c649, check-i18n-keys.sh (now a wrapper around the scan), lib/*.mjs, lib/publish.sh, workflow.js, references/, tests/: GENERIC. They use only Node's standard library and plain bash. The 'henry-tfx-' fingerprint in lib/mr-body.mjs is the marker that stops duplicate MRs between Henry and developer runs, and its test pins it, so it stays shared. publish.sh says outright that it is the developer path and that Henry publishes on its own. Tests: all test files passed.",
+        "bpp-check-translation-keys fc7c649, angular/GOTCHAS.md and the bpp/skills/README.md row: outside the skill folder. The README row is now covered by the new which-skill-when README.",
+        "HENRY-ONLY: none. So henry/skills/ was not created. The Mac mini parts that already exist in shared bpp-release-staging (Keychain backend, Mac install checklist) date from before these commits and you merged them yourself. I did not move them; they are candidates for a later overlay."
+      ],
+      "problems": [
+        "Nothing is pushed, as instructed. To publish: git -C /home/alex/Entwicklung/lipso/agentic-coding-knowledge.worktrees/skills-overlay push origin HEAD:refs/heads/main, then git -C /home/alex/Entwicklung/ai-dev-workflows push. Henry renders the mirror's origin/main before every job, so the mirror push changes what his next run does.",
+        "Henry has two steps on the Mac before the overlay is usable. I cannot do them because henry/ is overwritten from ~/claude-monitor by rsync --delete. (1) Keep any overlay in ~/claude-monitor/skills/<name>/; a henry/skills/ folder added only in the repo is deleted by his next export. (2) Add SKILLS_OVERLAY=henry/skills to the printf in skills_render in bin/lib.sh, and bump its 'r4' render key. Until then Henry renders only the shared copy. Both steps are documented in bpp/skills/README.md.",
+        "Interactive questions mode is ON, but no AskUserQuestion tool was available in this subagent run, so I picked these assumptions without asking. (a) The overlay works file by file instead of replacing the whole folder, so Henry can keep just the files he changes; a file deleted in the overlay cannot hide its shared counterpart. (b) The overlay is switched on with SKILLS_OVERLAY instead of being detected automatically. (c) sync-my-skills never writes into henry/skills/ and routes Henry-only changes to chaslauer.",
+        "Still open and not touched: away-mode and disk-check differ between live and the mirror's personal copies, and so does stella-bump-version-staging-mr against nangert's copy. The task said not to touch stella-bump-version-staging-mr. Running sync-my-skills would surface these.",
+        "I left these alone because they were not in the task: bpp-create-mr still adds the label duo-bypass (when Duo blocks) and the bpp-cypress companion MR still gets work-ap. If 'ONLY bpp-agent' is meant to cover duo-bypass on bpp-agent MRs too, that needs your call. sync-my-skills still names chaslauer as the frontend reviewer and its personal-skill list is stale (audit MEDIUM (e) and LOW). The 'single source' wording in the old README is gone, but the MIRRORS.md and SYNC.md source wording was not checked.",
+        "Not touched, as instructed: bpp-tag-and-release, bpp-daily-audit, bpp-kanban-loop, bpp-local-stack, stella-bump-version-staging-mr and bpp-teams-message-daily-update. The handbook link lines in /home/alex/Entwicklung/bpp/handovers/2026-12-09-skills-audit/handbook-link-note.md should go in only after the mirror push.",
+        "I did not re-check the shortened descriptions in a new session's skill list. The live listing in this session already shows the new texts for bpp-create-mr, bpp-cleanup-merged-worktrees, bpp-project-index, bpp-bump-shared-version and bpp-run-integration-tests."
+      ]
+    }
+  },
+  {
+    "label": "check",
+    "phase": "Check",
+    "result": {
+      "issues": []
+    }
+  }
+]
