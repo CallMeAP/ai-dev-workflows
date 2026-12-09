@@ -98,7 +98,7 @@ If you are running the suite from a **git worktree** (not the main checkout), co
 | Repo | Gitignored file to copy from the main checkout | Missing-file failure signature (ENV, not regression) |
 |---|---|---|
 | bpp-stella | `BPP.Stella.NET/BPP.Stella.NET.API.Tests/**/CustomerPersonE2E/firebase-e2e.local.json` (Firebase e2e creds) | all firebase e2e (117) fail with `FileNotFoundException` in `OneTimeSetUp` |
-| bpp-file | `BPP.File.NET/BPP.File.NET.API/appsettings.local.json` — gitignored in bpp-file ONLY (it is TRACKED in most BPP repos; carries the local MinIO password) | `OneTimeSetUp` `MinIO-Passwort fehlt` + mass file-download 500s (e.g. 10 passed / 65 failed — reads like a regression, is env) |
+| bpp-file | `BPP.File.NET/BPP.File.NET.API/appsettings.local.json` — TRACKED with empty secrets like the other BPP repos (fill the MinIO passwords locally, never commit them; checked 2026-12-09) | `OneTimeSetUp` `MinIO-Passwort fehlt` + mass file-download 500s (e.g. 10 passed / 65 failed — reads like a regression, is env) |
 
 Other repos may have their own gitignored test-config. **Discovery hint:** if `OneTimeSetUp` fails on a missing file/credential that DOES exist in the main checkout, it's this trap.
 
