@@ -2,9 +2,11 @@
 # Runs the cases of one set (tune/ or heldback/ from split.py) on the given arms through the main skill's run-round.sh, then its
 # score.py (hard checks) per arm and suite. Output: <out>/<arm>/<suite>/ exactly as the main skill writes it.
 #   pref mode (challenger in the llamacpp slot): both arms in one call, interleaved per case (A,B then B,A) by switching the
-#     developer's provider choice (PUT /api/llm-provider-preference); the earlier choice is restored on exit.
+#     developer's provider choice (PUT /api/llm-provider-preference) and, for a mail case, the mail LLM setting (D-1072: mail jobs
+#     run on setting:mail_llm, not on the chat choice); both earlier values are restored on exit.
 #   restart mode: one arm per call, on the agent challenger.sh left running (up = challenger, down = luna); the arm is checked
-#     against the provider new sessions start on.
+#     against the provider new sessions start on. Mail cases are skipped there: mail jobs run only on llamacpp or openai-codex
+#     (setting:mail_llm, D-1072), so a challenger outside the llamacpp slot cannot answer them.
 # Stops: exit 3 at the Codex stop (from run-round.sh's quota guard), exit 4 when a hosted challenger's estimated spend of this run
 # reaches BUDGET_USD (agent_turn tokens x list price; the Console spend limit stays the hard backstop). Rerun the same command to
 # resume: finished cases are skipped.
@@ -31,7 +33,8 @@ budget_ok() {
   awk "BEGIN{exit !($usd < $BUDGET_USD)}" || { echo "BUDGET STOP: estimate $usd USD >= $BUDGET_USD USD" >&2; return 1; }
 }
 if [ "$MODE" = pref ]; then
-  BEFORE=$(cur); trap '[ -n "$BEFORE" ] && put "$BEFORE" >/dev/null' EXIT
+  BEFORE=$(cur); MAIL_BEFORE=$(mail_llm "$JAR")
+  trap '[ -n "$BEFORE" ] && put "$BEFORE" >/dev/null; [ -n "$MAIL_BEFORE" ] && set_mail_llm "$JAR" "$MAIL_BEFORE" >/dev/null' EXIT
 else
   [ ${#ARMS[@]} -eq 1 ] || { echo "restart mode: one arm per call (challenger.sh up -> challenger, down -> luna)" >&2; exit 2; }
   [ "$(cur)" = "$(prov "${ARMS[0]}")" ] || { echo "REFUSING: new sessions start on '$(cur)', not on arm ${ARMS[0]} ($(prov "${ARMS[0]}"))" >&2; exit 6; }
@@ -43,9 +46,14 @@ for f in "$SET"/*.json; do
     k=$((k + 1)); order=("${ARMS[@]}"); [ $((k % 2)) -eq 0 ] && [ ${#ARMS[@]} -eq 2 ] && order=("${ARMS[1]}" "${ARMS[0]}")
     for arm in "${order[@]}"; do
       [ -s "$OUT/$arm/$suite/$id.json" ] && continue
+      channel=$(jq -r --arg id "$id" '.[] | select(.id == $id) | .channel // "chat"' "$f")
+      if [ "$channel" = mail ] && [ "$MODE" != pref ]; then echo "skip $id: mail case in restart mode (D-1072)" >&2; continue; fi
       [ "$arm" = challenger ] && { budget_ok || exit 4; }
       if [ "$MODE" = pref ]; then
         code=$(put "$(prov "$arm")"); [ "$code" = 200 ] || { echo "provider switch to $(prov "$arm") failed: HTTP $code" >&2; exit 5; }
+        if [ "$channel" = mail ] && [ -n "$MAIL_BEFORE" ] && [ "$(mail_llm "$JAR")" != "$(prov "$arm")" ]; then
+          code=$(set_mail_llm "$JAR" "$(prov "$arm")"); [ "$code" = 200 ] || { echo "mail LLM switch to $(prov "$arm") failed: HTTP $code" >&2; exit 5; }
+        fi
       fi
       SELFTEST_RUN_ID="$COMPARE_RUN-$arm" bash "$SELFTEST_SKILL/scripts/run-round.sh" "$f" "$OUT/$arm/$suite" "$id"
       rc=$?; [ $rc -eq 3 ] && { echo "QUOTA STOP (Codex 95/95): rerun after the reset"; exit 3; }

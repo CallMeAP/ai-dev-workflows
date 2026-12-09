@@ -25,7 +25,7 @@ and `compare.env.example`. Run them through their interpreter. Env: `SELFTEST_EN
 | Anthropic only through a **Console API key** of a workspace **with a spend limit**. Never a subscription OAuth token (`sk-ant-oat...`). | `challenger.sh` refuses the OAuth prefix; the spend limit is yours to check |
 | Key in a mode-600 file, passed by variable name (`ApiKeyEnv`). Never printed, never in the env file, never committed. | `challenger.sh` |
 | The tuning loop reads `tune/` only. Never open `heldback/`, its run dirs or their `blind/` files while proposing a change. | you (brief the tuning subagent with tune paths only) |
-| Luna's path stays the default and unchanged: overlays never touch `Llm:Codex:*`, `Llm:SystemPrompt`, `Llm:DefaultProvider`. | `challenger.sh` refuses such overlay lines |
+| Luna's path stays the default and unchanged: overlays never touch `Llm:Codex:*`, `Llm:DefaultProvider` (the system prompt is the code default or the dashboard version; there is no config prompt since D-1064). | `challenger.sh` refuses such overlay lines |
 | `challenger.sh up/down` restarts the demo agent: a **global switch**, nothing else runs meanwhile; not while latency timers are pending. | `challenger.sh` refuses pending timers |
 
 ## Stop rules
@@ -76,11 +76,13 @@ flags with `llama-server --help`; `--jinja` is required for tool calls per `Prov
 How the challenger reaches the agent (`challenger.sh mode` prints it):
 
 - **pref** (`CHALLENGER_PROVIDER=llamacpp`): llama.cpp, Ollama, vLLM, any key-less local server go into the `Llm:LlamaCpp` slot. Both
-  arms stay up; `ab-run.sh` switches per case with `PUT /api/llm-provider-preference`, interleaved. The slot runs the llamacpp-only
+  arms stay up; `ab-run.sh` switches per case with `PUT /api/llm-provider-preference` (and, for a mail case, the setting
+  `mail_llm`, D-1072: mail jobs ignore the chat choice), interleaved. The slot runs the llamacpp-only
   engine paths (no-think client, compact mail prompt, German retry): that is what a local model would run in production.
 - **restart** (any other id, `Llm:OpenAiCompatible:<id>`): only `openai-codex` and `llamacpp` are selectable per GoUser, so
   `challenger.sh up` restarts the agent with only the challenger allowed and as default, `down` brings Luna back; one arm per block.
   Needs `$DEMO_HOME/start.sh` to read `Llm__DefaultProvider="${AGENT_DEFAULT_PROVIDER:-openai-codex}"` (it refuses otherwise).
+  Mail cases are skipped in this mode: mail jobs run only on `llamacpp` or `openai-codex` (`mail_llm`, D-1072).
 - Anthropic: endpoint `https://api.anthropic.com/v1/` (OpenAI SDK compatibility layer, meant for testing and comparing models).
   There `temperature` < 1 is a 400 on Claude 4.7+ and `top_p` other than the default too, `strict` and `seed` are ignored, forced
   `tool_choice` is a 400 on Opus 5.5 / Sonnet 5.5: no sampling overlay for Claude. `CHALLENGER_CONTEXT_TOKENS` = the model's window.
@@ -135,9 +137,8 @@ Per iteration `i` (1..`MAX_ITER`):
 
 1. A tuning subagent reads `i<prev>-tune` results only (score.json, the answers, `summary.json`) and proposes **one** change:
    - **overlay** (default, challenger only): prompt additions, sampling, tool-description overrides for the challenger's provider.
-     As env lines in an overlay file where config already has the key (`Llm__LlamaCpp__WorkThinking`, `__EvalThinking`,
-     `__EvalTemperature`, `Llm__OpenAiCompatible__<id>__MaxToolsPerRequest`). A per-provider prompt/tool-description overlay does
-     not exist on origin/development (checked 2026-11-17: no overlay type in `BPP.Agent.NET.Providers`; `Llm:SystemPrompt` is shared).
+     As env lines in an overlay file where config already has the key (e.g. `Llm__OpenAiCompatible__<id>__MaxToolsPerRequest`; the llamacpp thinking and eval sampling keys are gone since D-1064). A per-provider prompt/tool-description overlay does
+     not exist on origin/development (checked 2026-11-17: no overlay type in `BPP.Agent.NET.Providers`; the system prompt is shared).
      Re-check with `git grep -n -i overlay origin/development -- '*.cs'`. If still missing, the first candidate is a bpp-agent branch
      that adds e.g. `Llm:ProviderOverlays:<provider>` (`SystemPromptAddition`, sampling, `ToolDescriptions`), applied only when the
      session's provider matches, with a unit test that the Codex request is byte-identical without an overlay. Build it into the demo
