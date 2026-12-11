@@ -1,0 +1,16 @@
+{
+  "_help": [
+    "Your own event days for the seasons mod. Copy this file to ~/.claude/state/seasons/events.json and edit it; the mod reads it on /seasons on and every 5 minutes.",
+    "Each entry: date 'MM-DD' (every year) or 'YYYY-MM-DD' (once); until: the last day, same form (optional, may run over New Year: 12-30 to 01-02).",
+    "from / to: 'HH:MM' hours in Vienna time (optional, else the whole day). title: shown on a gold-green pennant over the scene and in the status line (max 40 characters).",
+    "scene: a scene id from /seasons list (optional): shown instead of the rotation while the event runs. The countdown, fireworks, trick-or-treat, Maibaum, Martini and Perseids still win.",
+    "accent: false hides the pennant and title. off: true turns an entry off. Entries that are not valid are skipped."
+  ],
+  "events": [
+    { "date": "2026-11-26", "until": "2026-12-23", "from": "16:30", "to": "21:00", "title": "Grieskirchner Weihnachtsdorf" },
+    { "date": "2026-12-13", "from": "14:00", "to": "18:00", "title": "Gallspacher Bummel-Advent", "scene": "market" },
+    { "date": "2026-12-23", "from": "18:00", "to": "19:00", "title": "Das Christkind in Grieskirchen", "scene": "village" },
+    { "date": "05-04", "title": "Florianitag" },
+    { "date": "06-20", "title": "Your own day: edit the date and title", "scene": "heuriger", "off": true }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "seasons",
+  "version": "0.2.0",
+  "description": "Year-round seasonal scenes above the prompt and behind the desktop chat: Advent and Christmas, Silvester, winter, spring, summer, autumn, Halloween and a birthday, a new scene every 30 minutes; weather from Grieskirchen in the status line and on the desktop; counts the days to Christmas. /seasons on|off|next|list|weather|gallery|preview <scene> <weather> (old name /christmas still works).",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "quietHours": {
+      "type": "string",
+      "title": "Quiet hours",
+      "description": "When the scene moves slower and is drawn dimmer, as HH:MM-HH:MM in Vienna time (for example 22:00-07:00), or off.",
+      "default": "22:00-07:00"
+    }
+  }
+}
