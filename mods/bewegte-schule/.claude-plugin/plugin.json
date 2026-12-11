@@ -1,0 +1,6 @@
+{
+  "name": "bewegte-schule",
+  "version": "0.1.0",
+  "description": "Gütesiegel „Bewegte Schule Österreich“ skin: school-day scenes above the prompt and behind the desktop chat, the award cycle's countdown in the status line, and submission counts on demand. /gs-skin on|off|next|list|preview <scene>|stats|status",
+  "types": "./types/index.d.ts"
+}
