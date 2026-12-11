@@ -1,0 +1,6 @@
+{
+  "name": "stahlgrat",
+  "version": "0.1.0",
+  "description": "STAHLGRAT skin: low-poly combined-arms scenes (PAX blue against GEC red) above the prompt and behind the desktop chat, a new scene every 30 minutes, calmer or heavier with the context fill. /stahlgrat on|off|next|list|preview <scene> [intensity].",
+  "types": "./types/index.d.ts"
+}
