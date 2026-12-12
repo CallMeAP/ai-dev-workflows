@@ -51,3 +51,6 @@ export const clockText = (t: LocalTime): string => `${two(t.hour)}:${two(t.minut
 
 // Same Vienna date?
 export const sameDay = (a: LocalTime, b: LocalTime): boolean => a.year === b.year && a.month === b.month && a.day === b.day
+
+// The scene clock ticks every 1.5 s; `step` is tick / STEP_TICKS, so it moves every 3 s.
+export const STEP_TICKS = 2

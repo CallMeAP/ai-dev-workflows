@@ -40,5 +40,5 @@ export const { theme: COLORS, problems: COLOR_PROBLEMS } = makeColors({
 export const LOOK: ThemeSetArgs = {
   colors: COLORS,
   // Panels frosted in a deep brand blue, so the words stay easy to read over the scene.
-  backdrop: { scene: BACKDROP_SCENE, glass: { blur: 14, tint: '#0b2a45', opacity: 0.72 } },
+  backdrop: { scene: BACKDROP_SCENE, glass: { blur: 14, tint: '#0b2a45', opacity: 0.85 } },
 }

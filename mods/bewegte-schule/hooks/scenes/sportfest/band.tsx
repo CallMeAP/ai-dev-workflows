@@ -262,8 +262,9 @@ export const band: Band = input => {
         continue
       }
       for (let x = 0; x < columns; x += 1) {
-        const h = hash(x * 7 + layer.length * 131 + tick * 3)
-        if (cells[x]?.ch === ' ' && h % 9 === 0) {
+        // New confetti every step (3 s), half as dense as before.
+        const h = hash(x * 7 + layer.length * 131 + step * 3)
+        if (cells[x]?.ch === ' ' && h % 18 === 0) {
           cells[x] = { ch: h % 2 === 0 ? '•' : '▪', color: BRAND[h % BRAND.length] as string, bg: skyBg(layer) }
         }
       }

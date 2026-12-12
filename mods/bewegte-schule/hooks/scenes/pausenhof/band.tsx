@@ -257,11 +257,11 @@ export const band: Band = input => {
   // The bell: shown on the wall (big) or beside the school while it rings,
   // swinging one cell; notes rise beside it.
   if (big || ring) {
-    wide(bellRow, bellX - (ring && tick % 2 === 1 ? 1 : 0), '🔔')
+    wide(bellRow, bellX, '🔔')
   }
   if (ring) {
     for (let k = 0; k < 3; k += 1) {
-      const r = bellRow - k + ((tick + k) % 2)
+      const r = bellRow - k
       const x = bellX - 3 - k * 3
 
       if (r >= 0 && r < sky && grid[r]?.[x]?.ch === ' ') {

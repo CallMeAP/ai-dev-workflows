@@ -217,12 +217,12 @@ export const band: Band = input => {
         const r = hop.air && horizon >= 0 && grid[horizon]?.[x]?.bg !== SCHOOL_WALL ? horizon : people
         wide(r, x, KIDS[k] as string)
         if (!hop.air) {
-          // The field under the kid lights up: white, its number in the field colour.
+          // The field under the kid shows its number in bold field colour (no white flash).
           const color = FIELDS[hop.field % FIELDS.length] as string
           for (let c = 0; c < 4; c += 1) {
             const f = grid[ground]?.[fieldX(hop.field) + c]
             if (f !== undefined) {
-              at(ground, fieldX(hop.field) + c, { ...f, color, bg: WHITE })
+              at(ground, fieldX(hop.field) + c, { ...f, color, bold: true })
             }
           }
         }

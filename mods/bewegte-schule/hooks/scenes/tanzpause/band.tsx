@@ -122,8 +122,9 @@ export const band: Band = input => {
     if (!night && !frozen) {
       for (let s = 0; s < 3; s += 1) {
         const dir = s % 2 === 0 ? 1 : -1
-        const sx = (((hash(s * 7 + 1) % columns) + dir * tick * 2) % columns + columns) % columns
-        const bg = SPOTS[(s + Math.floor(tick / 8)) % SPOTS.length] as string
+        // One cell per step (3 s), one colour per spot: slow enough not to pull the eye.
+        const sx = (((hash(s * 7 + 1) % columns) + dir * step) % columns + columns) % columns
+        const bg = SPOTS[s % SPOTS.length] as string
         for (let k = 0; k < 4; k += 1) {
           put(floor, (sx + k) % columns, { ch: ' ', bg })
         }
@@ -136,8 +137,8 @@ export const band: Band = input => {
   if (ceiling !== undefined) {
     for (let x = 0; x < columns; x += 1) {
       if (x % 12 === 6) {
-        const party = !night && !frozen && tick % 2 === 0
-        ceiling[x] = { ch: '▄', color: night ? LAMP_OFF : party ? (BRAND[(Math.floor(x / 12) + tick) % BRAND.length] as string) : LAMP, bg: look.ceiling }
+        // Lamps stay steady; the colour switching on every beat was too restless.
+        ceiling[x] = { ch: '▄', color: night ? LAMP_OFF : LAMP, bg: look.ceiling }
       } else if (x % 3 === 1) {
         ceiling[x] = { ch: '▼', color: BRAND[Math.floor(x / 3) % BRAND.length] as string, bg: look.ceiling, dim: night }
       } else {

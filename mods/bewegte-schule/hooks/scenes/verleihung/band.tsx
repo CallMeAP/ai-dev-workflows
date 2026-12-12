@@ -209,8 +209,7 @@ export const band: Band = input => {
   if (hasBoards) {
     for (let x = 0; x < w; x += 1) {
       const light = x % 8 === 4
-      const on = moment === 'cheer' ? (Math.floor(x / 8) + tick) % 2 === 0 : true
-      at(boardsRow, x, light ? { ch: '◆', color: on ? YELLOW : BOARD_LINE, bg: BOARD, dim: !on } : { ch: x % 8 === 0 ? '│' : '▔', color: BOARD_LINE, bg: BOARD, dim: x % 8 === 0 })
+      at(boardsRow, x, light ? { ch: '◆', color: YELLOW, bg: BOARD } : { ch: x % 8 === 0 ? '│' : '▔', color: BOARD_LINE, bg: BOARD, dim: x % 8 === 0 })
     }
   }
 

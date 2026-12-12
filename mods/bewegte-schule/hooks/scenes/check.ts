@@ -3,7 +3,7 @@
 import { expect } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { viennaTime } from '../time'
+import { STEP_TICKS, viennaTime } from '../time'
 import { isWide } from './cells'
 import type { Backdrop, Band, BandInput, LocalTime } from './types'
 
@@ -27,7 +27,7 @@ const inputAt = (columns: number, maxRows: number, tick: number, i: number): Ban
   columns,
   maxRows,
   tick,
-  step: Math.floor(tick / 4),
+  step: Math.floor(tick / STEP_TICKS),
   phase: tick % 7,
   fill: (tick * 7) % 101,
   local: TIMES[i % TIMES.length] ?? null,
@@ -142,7 +142,7 @@ export const checkMounted = async ($: Test$, on: TestOn, id: string, band: Band)
     for (const maxRows of [2, 5, 10]) {
       for (tick of [0, 37]) {
         const columns = Math.min(bodyColumns, 160)
-        const rows = band({ columns, maxRows, tick, step: Math.floor(tick / 4), phase: 0, fill: 40, local: viennaTime(NOW) }) ?? []
+        const rows = band({ columns, maxRows, tick, step: Math.floor(tick / STEP_TICKS), phase: 0, fill: 40, local: viennaTime(NOW) }) ?? []
         const ui = await $.ui.mount({
           plugin: 'bewegte-schule',
           component: 'AbovePrompt',

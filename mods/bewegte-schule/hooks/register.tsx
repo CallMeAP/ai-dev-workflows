@@ -4,13 +4,14 @@ import type { EngineInterface, Register, RenderChildren, Timer } from 'claude-co
 import { OTHER_SKINS, readClaim, SKIN, writeClaim } from './claim'
 import type { Cycle } from './cycle'
 import { CYCLE, cyclePath, parseCycle } from './cycle'
+import { dimHex, dimSvg, KEEP_BG, KEEP_FG } from './dim'
 import { BACKDROP_SCENE, LOOK } from './look'
 import { sceneAt } from './schedule'
 import { isSceneId, SCENE_IDS, SCENES, sceneById } from './scenes/registry'
 import type { Cell } from './scenes/types'
 import { asStats, fetchStats, statsText } from './stats'
 import { statusText } from './status'
-import { viennaTime } from './time'
+import { STEP_TICKS, viennaTime } from './time'
 
 // The skin the session's claim file names (cached; SKINS.md Rule 4).
 const claim = atom({ plugin: 'bewegte-schule', key: 'claim' } as const, null)
@@ -22,9 +23,9 @@ const pin = atom({ plugin: 'bewegte-schule', key: 'pin' } as const, '')
 const celebrateUntil = atom({ plugin: 'bewegte-schule', key: 'celebrateUntil' } as const, 0)
 const stats = atom({ plugin: 'bewegte-schule', key: 'stats' } as const, null)
 
-// The scene clock: +1 every 0.75 s; the scene choice is checked every 4 ticks.
-const TICK_MS = 750
-const STEP_TICKS = 4
+// The scene clock: +1 every 1.5 s (slowed down so the band is calmer); the scene choice is checked
+// every STEP_TICKS ticks, so `step` still moves every 3 s.
+const TICK_MS = 1500
 // The claim file is read at least this often.
 const CLAIM_MS = 30_000
 // The look is set again this often while holding the claim, in case another skin replaced it.
@@ -342,7 +343,7 @@ export const register: Register = on => {
     const now = await nowOrNull($)
     const svg = scene.backdrop({ fill: await read($, percent), local: now === null ? null : viennaTime(now) })
 
-    return <Svg source={svg} alt={scene.alt} isInteractive />
+    return <Svg source={dimSvg(svg)} alt={scene.alt} isInteractive />
   })
 
   // Another plugin set its look while this skin holds the claim: set ours again (SKINS.md Rule 4).
@@ -410,7 +411,7 @@ export const register: Register = on => {
           i += 1
         }
         runs.push(
-          <Text color={first.color} backgroundColor={first.bg} dimColor={first.dim} weight={first.bold ? 'bold' : undefined}>
+          <Text color={dimHex(first.color, KEEP_FG)} backgroundColor={dimHex(first.bg, KEEP_BG)} dimColor={first.dim} weight={first.bold ? 'bold' : undefined}>
             {text}
           </Text>,
         )
