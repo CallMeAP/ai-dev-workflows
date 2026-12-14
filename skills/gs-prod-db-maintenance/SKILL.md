@@ -1,6 +1,6 @@
 ---
 name: gs-prod-db-maintenance
-description: Use when a correction has to be made to the live Gütesiegel database during a running award cycle — phrases like "maintenance window", "fix the plaque flag for school X", "void that invoice", "add the plaque after the fact", "run the prod SQL", "we need to change something in the prod db". Covers the whole loop: stop the API, download the SQLite file from Kudu, apply the writes to the copy, mint any invoice PDF by running the API locally against that copy, audit the running numbers, upload, restart, verify. Never writes to production directly.
+description: Use when a correction has to be made to the live Gütesiegel database during a running award cycle — phrases like "maintenance window", "fix the plaque flag for school X", "void that invoice", "add the plaque after the fact", "run the prod SQL", "we need to change something in the prod db". Covers the whole loop: stop the API, download the SQLite file from Kudu, apply the writes to the copy, mint any invoice PDF by running the API locally against that copy, audit the running numbers, upload, restart, verify. Runs end to end via az CLI once the user gives the go for that ticket; never runs SQL against production directly.
 ---
 
 # Gütesiegel production DB maintenance
@@ -10,8 +10,32 @@ billing address changed — is a hand-written statement against the live SQLite
 database. There is no admin UI for any of it and no EF migrations; the schema comes
 from `EnsureCreated()` alone.
 
-**The agent never writes to production.** It prepares, verifies and audits. Uploading
-to Azure and sending mail are the user's actions.
+**The agent runs the window only after the user's go for that specific ticket** (decided
+2026-12-14). With that go it stops the API, downloads, writes the copy, audits, uploads,
+restarts and verifies by itself through the az CLI (below). Without it, it only prepares
+and reads. Any failed check means stop and report, never upload. Sending mail stays with
+the user.
+
+## The window script
+
+`window.py` (next to this file) runs the whole window from a per-ticket JSON plan; its
+docstring has the plan format and exit codes. Put the plan in a dated folder
+(`~/Downloads/gs-maint-<date>/plan.json`); each run writes `window-<time>/` there, with the
+download, a read-only `pre-writes.db` rollback copy, the upload file and `window.log`.
+
+```bash
+python3 -I window.py check plan.json            # read-only, API keeps running: does the plan fit the live data?
+python3 -I window.py run plan.json --go         # only with the user's go for this ticket
+python3 -I window.py run plan.json --go --local copy.db   # rehearse against a local copy
+```
+
+It enforces the rules below by itself: key = primary key, exactly one row per change,
+`expect` values must hold, invoice columns only nulled together with the flag, the reuse
+guard, an audit of every table plus year-scoped invoice consistency, and integrity checks. It
+also waits for `/health` to drop before downloading, refuses a non-empty `-wal`, and starts
+the API again with the untouched DB if anything fails before the upload. Minting an invoice
+is not in it: that still runs through the local API (below). Tested on 2026-12-14 with 21
+local cases (14 plan/audit, 7 simulated Azure failures). Not yet run against Azure itself.
 
 ## The shape of the loop
 
@@ -53,11 +77,23 @@ than the window itself.
 
 ## Stop the API
 
+Sign in once with `az login --tenant 811d646a-8cd1-498b-ad5a-e7a2375558ba`; that tenant
+enforces MFA, and a plain `az login` finds no subscription.
+
 ```bash
-# az webapp stop --name <app> --resource-group <rg>
+APP=guetesiegel-bewegteschule-api RG=My_Integration_Environments
+SCM=guetesiegel-bewegteschule-api-fgdyakcbaed8emh2.scm.westeurope-01.azurewebsites.net
+TOKEN=$(az account get-access-token --resource https://management.azure.com --query accessToken -o tsv)   # never print it
+az webapp stop -n "$APP" -g "$RG"
+# confirm no Guetesiegel.db-wal in the listing, then download
+curl -s -H "Authorization: Bearer $TOKEN" "https://$SCM/api/vfs/site/wwwroot/"
+curl -s -o "$DL" -H "Authorization: Bearer $TOKEN" "https://$SCM/api/vfs/site/wwwroot/Guetesiegel.db"
 ```
 
-Then download `Guetesiegel.db` through Kudu.
+Tested on prod on 2026-12-14: stop/start took about 17 s, `/health` returned 403 while
+stopped and 200 after. A Kudu VFS round trip with a test file returned PUT 201, GET 200
+with an identical md5, and DELETE 200.
+`guetesiegel-bewegteschule-api-test` is a separate test app, not prod.
 
 **WAL:** the DB runs in `journal_mode=wal`. A clean shutdown checkpoints the WAL into
 the main file, and Kudu then shows **no** `-wal`/`-shm` sidecars — confirm that in the
@@ -213,7 +249,17 @@ goes up.
 
 ## Upload, restart, verify
 
-Upload the file, restart the API, confirm `/health` → 200 and the frontend loads.
+Upload the file, restart the API, confirm `/health` → 200 and the frontend loads:
+
+```bash
+curl -s -X PUT -H "Authorization: Bearer $TOKEN" -H "If-Match: *" --data-binary @upload/Guetesiegel.db \
+  "https://$SCM/api/vfs/site/wwwroot/Guetesiegel.db"          # expect 201/204
+az webapp start -n "$APP" -g "$RG"
+curl -s -o /dev/null -w '%{http_code}' https://guetesiegel-bewegteschule-api-fgdyakcbaed8emh2.westeurope-01.azurewebsites.net/health
+```
+
+A stale `Guetesiegel.db-wal` beside the target must be deleted (`DELETE` with
+`If-Match: *`) before the upload.
 
 **Then download once more and diff against what you uploaded.** Identical checksums
 prove the upload landed. Nothing else does — no endpoint exposes these columns, and the
@@ -226,8 +272,9 @@ Keep both backups until that diff passes.
 
 - Mail each school. A manually minted invoice is **not** sent by anything — the school
   learns nothing until you send it. Drafts only; see `gs-support-ticket` conventions:
-  reply on the original thread, Sigi (`skai@ms-taiskirchen.at`) and Peter Klein
-  (`peter.klein@bewegteschule.at`) on Cc, the user sends.
+  reply on the original thread, Sigi (`skai@ms-taiskirchen.at`) on Cc, plus Peter Klein
+  (`peter.klein@bewegteschule.at`) only when the mail is about the plaque invoice
+  (Plakettenrechnung); the user sends.
 - Do not promise a number to a school that has not submitted — theirs is minted at
   submission and other paused schools are in the queue.
 - Record on the issue what each step actually returned: the state check, the counter

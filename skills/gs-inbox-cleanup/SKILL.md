@@ -32,6 +32,11 @@ the Ergebnis-PDF and the Plakettenrechnung.
 | `Vielen Dank für Ihre Teilnahme` | Submission confirmation (`MailBodySubmitted`, `DbInitializer.cs:3080`), carries Ergebnis-PDF + Rechnung | add label `Guetesiegel`, remove `INBOX` |
 | neither, and sender is **not** `support@guetesiegel-bewegteschule.at` | a human wrote this — a school's question, Sigi, a bounce report | **NEVER TOUCH.** List it for Alex. |
 
+The two body rows apply **only when the sender is `support@guetesiegel-bewegteschule.at`**. A school's
+reply quotes the platform mail, so its body contains the same phrase (309032 on 2026-12-11 asked to
+cancel its invoice in a reply that matched `Vielen Dank für Ihre Teilnahme`). Any other sender is a
+human: never touch it, whatever the body says.
+
 Anything you cannot classify stays in the inbox and gets listed. Never guess.
 
 ## Steps
@@ -81,8 +86,9 @@ For each hit, decide from the body:
 For every support ticket, in the same run:
 
 1. **Draft the reply immediately** — do not offer and wait for a go. Reply on the school's own
-   message (`replyToMessageId`), To only the person who wrote, Cc `skai@ms-taiskirchen.at` and
-   `peter.klein@bewegteschule.at`. Sending stays with Alex; the skill only drafts.
+   message (`replyToMessageId`), To only the person who wrote, Cc `skai@ms-taiskirchen.at`. Add
+   `peter.klein@bewegteschule.at` only when the mail is about the plaque invoice
+   (Plakettenrechnung). Sending stays with Alex; the skill only drafts.
 2. **File a GitHub issue** via `gs-support-ticket` (English body, original quoted verbatim in a
    `<details>` block, label `support-ticket`, plus a triage comment). Check
    `gh issue list --state open --search "<key terms>"` for a duplicate first.
