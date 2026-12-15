@@ -1,0 +1,12 @@
+#!/bin/bash
+# Codex runs for agents: keeps the "guarded" profile from ~/.codex/config.toml on.
+# Refuses every flag that would switch the sandbox or the secret block off.
+for a in "$@"; do
+  case "$a" in
+    -s|--sandbox|--sandbox=*|-s*|--yolo|--not-so-yolo|--approve-for-me|--dangerously-bypass-approvals-and-sandbox|--full-auto|-p|--profile|--profile=*|--ignore-user-config)
+      echo "codex-safe: flag '$a' is not allowed (it would turn the sandbox or the secret block off)" >&2; exit 2;;
+    *default_permissions*|*sandbox_mode*|*permissions.*)
+      echo "codex-safe: config override '$a' is not allowed" >&2; exit 2;;
+  esac
+done
+exec /home/alex/.local/bin/codex "$@" </dev/null

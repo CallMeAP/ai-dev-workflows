@@ -1,0 +1,31 @@
+# Guarded Codex permission profile (copy into ~/.codex/config.toml). Secret paths are "none" (hidden).
+# Adjust the home path to your own.
+default_permissions = "guarded"
+[permissions.guarded]
+description = "Workspace write, secret files hidden, no network"
+
+[permissions.guarded.filesystem]
+":root" = "read"
+"/tmp" = "write"
+"/home/alex/.gitlab-runner" = "none"
+"/home/alex/.ssh" = "none"
+"/home/alex/.gnupg" = "none"
+"/home/alex/.config/gh" = "none"
+"/home/alex/.config/glab-cli" = "none"
+"/home/alex/.config/.wrangler" = "none"
+"/home/alex/.git-credentials" = "none"
+"/home/alex/.npmrc" = "none"
+"/home/alex/.claude/.credentials.json" = "none"
+"/home/alex/.codex/auth.json" = "none"
+"/home/alex/.local/share/keyrings" = "none"
+"/home/alex/.aws" = "none"
+"/home/alex/.docker" = "none"
+"/home/alex/.netrc" = "none"
+"/home/alex/.kube" = "none"
+"/home/alex/.password-store" = "none"
+
+[permissions.guarded.filesystem.":workspace_roots"]
+"." = "write"
+
+[permissions.guarded.network]
+enabled = false
