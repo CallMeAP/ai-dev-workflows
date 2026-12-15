@@ -9,4 +9,6 @@ for a in "$@"; do
       echo "codex-safe: config override '$a' is not allowed" >&2; exit 2;;
   esac
 done
+# Software GL only, also for anything Codex starts (owner rule: never the host GPU).
+export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe LP_NUM_THREADS=4
 exec /home/alex/.local/bin/codex "$@" </dev/null
