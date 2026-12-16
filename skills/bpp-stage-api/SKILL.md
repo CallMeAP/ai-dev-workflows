@@ -29,6 +29,7 @@ A=~/.claude/skills/bpp-stage-api/api.sh
 bash $A status                     # valid tokens per stage (no values)
 bash $A login staging              # prints only "ok, valid until …"
 bash $A get development https://bpp.dev.go-plattform.at/api/...   # body, then "HTTP <code>"
+bash $A get development https://file.dev.go-plattform.at/api/minio-download/<fileId> 'X-Backoffice-Group-ID: <groupId>' > out   # extra headers; strip the last "HTTP <code>" line from binary output
 ```
 
 Hosts (from brokernet-cockpit-ui `src/environments/environment.<stage>.ts`; `dev` / `staging` in the name):
@@ -50,4 +51,5 @@ generated client: `git -C ~/Entwicklung/bpp/brokernet-cockpit-ui grep -n "localV
 |---|---|
 | 404 on login | Path is `/api/auth-go-user/login`; dev/staging use `UseCookie=true`, the JWT comes as cookie (the script handles it) |
 | Logging in for every call | `get` reuses the cached token |
+| 403 `backofficeGroupHeaderMissing` | Cockpit endpoints need `X-Backoffice-Group-ID`: the login's group from `backoffice_groups_go_users` (bpp-stage-db); `customerNotInGroup` = the customer's `go_user_id` is not in that group |
 | A write "just to test" | Not allowed with this skill; ask the user |

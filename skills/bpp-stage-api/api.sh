@@ -2,7 +2,7 @@
 # Login token and read-only GET requests against the BPP APIs on development and staging.
 #
 #   api.sh login <development|staging>          log in (bpp-auth), cache the JWT until it expires; prints only "ok, valid until …"
-#   api.sh get   <development|staging> <url>   GET with the cached JWT (logs in when needed); prints status + body
+#   api.sh get   <development|staging> <url> ['Header: value'...]   GET with the cached JWT (logs in when needed); prints body, then "HTTP <code>"
 #   api.sh status                               which stages have a cached, valid token (no token values)
 #
 # Credentials: ~/bpp-<dev|staging>-login.env ("username: …", "pwd: …", mode 600), never printed.
@@ -51,7 +51,8 @@ case "${1:-}" in
     case "$url" in https://*) ;; *) echo "only https URLs" >&2; exit 2 ;; esac
     case "$host" in *."$s".go-plattform.at|"$s".go-plattform.at) ;; *) echo "host $host is not a $stage host (*.$s.go-plattform.at)" >&2; exit 2 ;; esac
     t=$(valid_token "$stage") || { login "$stage" >&2; t=$(valid_token "$stage"); }
-    curl -sS --max-time 60 -w '\nHTTP %{http_code}\n' -H "Authorization: Bearer $t" -H 'Accept: application/json' "$url"
+    shift 3; hdr=(); for h in "$@"; do case "$h" in [Aa]uthorization:*) echo "no own Authorization header" >&2; exit 2 ;; esac; hdr+=(-H "$h"); done
+    curl -sS --max-time 60 -w '\nHTTP %{http_code}\n' -H "Authorization: Bearer $t" -H 'Accept: application/json' "${hdr[@]}" "$url"
     unset t ;;
   *) sed -n '2,10p' "$0"; exit 2 ;;
 esac
