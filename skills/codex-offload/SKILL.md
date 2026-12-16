@@ -24,7 +24,7 @@ grep -n 'default_permissions' ~/.codex/config.toml   # "guarded" profile is the 
 ## Steps
 
 1. **Model tier.** Judgement jobs: the strongest model at medium effort; mechanical jobs: a lighter coding model at low effort (`-m <slug>`, slugs in `~/.codex/models_cache.json`). At 50 %+ of a window go one tier down.
-2. **Limits first.** Newest `~/.codex/sessions/**/rollout-*.jsonl`, last line with `payload.rate_limits`: `primary.used_percent` (5 h window), `secondary.used_percent` (week). Effort: `medium` while both are under 50 %, `low` above; at 85 % of the 5 h window do not run Codex — fall back to a cheap Claude model.
+2. **Limits first.** Newest `~/.codex/sessions/**/rollout-*.jsonl`, last line with `payload.rate_limits`: `primary.used_percent` (5 h window), `secondary.used_percent` (week). These figures are only written during a Codex run, so they can be old: if a window's `resets_at` (Unix seconds) is already past, treat that window as 0 %. Effort: `medium` while both are under 50 %, `low` above; at 85 % of the 5 h window do not run Codex — fall back to a cheap Claude model.
 3. **Dry run** for every new kind of job: one small input, same command, schema and sandbox. Read the result before the real run (it caught a missing flag on first use).
 4. **Prompt file.** Codex reads `AGENTS.md`, not `CLAUDE.md`: put every rule in the prompt — the task, input paths, content rules, "write only in your working folder", "no network", "do not read ~/.ssh, ~/.codex/auth.json or token files", and "set status ok/partial/failed".
 5. **Strict output schema** (`--output-schema`): `additionalProperties: false` and every property in `required` at every level; include a `status` enum.
