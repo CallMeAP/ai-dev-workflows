@@ -44,6 +44,9 @@ Use Edit (not sed/echo). The block content, verbatim:
 "ask" bullets above, in every session until toggled:
 - Never call AskUserQuestion and never stop to wait for input. Pick the option you would label
   "(Recommended)" and keep going.
+- Pages that ask for a choice (HTML pick pages for sounds, voices, pictures, animations, mockups) count
+  as questions: never wait for them. Use the recommended sample, keep the other samples, and collect the
+  choice for the user's sign-off later.
 - Append each such choice to a "Decisions taken automatically" list — decision, options considered,
   choice, why — and report it in the task's final message and in any handover file.
 - Hard safety gates still STOP: write gates on, prod writes, secret exposure, destructive or
@@ -80,6 +83,24 @@ Keep the rest of the note. If it is missing, skip and mention it — do not crea
 > Interactive questions mode is now **OFF** — I pick the recommended option, log it, and keep going.
 > Persists across sessions until `/interactive-questions-mode-on`.
 
+## Pick pages (HTML pages with samples to choose from)
+
+A page that waits for a click is a question like any other. With the mode OFF:
+
+1. **Already open pages:** take the recommended sample for every question the user has not answered. Answers the
+   user already gave stay as they are. Leave the page server running.
+2. **New choices:** still make the samples and mark a recommended one, but do not wait for the page.
+3. **No recommendation on a question:** recommend one yourself and say why. If you cannot judge the samples, keep
+   what is in use today. Either way the work goes on.
+4. **Collect** every choice made this way in one review file: the project's own place if it names one, else
+   `open-review.json` in its handover folder, else `~/.claude/state/open-review/<project>.json`. Per question: title,
+   all samples with paths that survive a reboot, `recommended`, `in_use`. Never delete the samples not chosen.
+5. **Build so it can be changed:** one file or one setting per choice.
+6. **Sign-off:** when the user is back (mode ON, or `away-mode-off`), show the review file as a pick page, apply
+   changed choices, then empty the file.
+
+Not covered, these still stop: buying something, licences that are unclear, and choices the user kept for themselves.
+
 ## Applies immediately
 
 From the moment the block reads OFF, this session follows it too — including the rest of the
@@ -92,6 +113,7 @@ current task. Do not ask "are you sure?" before switching; the user asking IS th
 | "This one question is important enough to ask anyway" | Mode OFF means no AskUserQuestion. Pick the recommended option, log it. |
 | "The user wants just this one group asked, but keep OFF" | Use `/interactive-questions-once` — asks one group, leaves this block and the mode untouched. |
 | "Off means I can push/merge/delete without asking" | No. Unauthorized outward or irreversible actions are prepared and listed as pending. |
+| "The pick page is open, I wait until they send it" | The page is a question. Use the recommended sample, collect it, go on. |
 | "Safety gate? The user said power through" | Hard gates (prod writes, secrets, destructive ops) still STOP. |
 | "I'll just append the block at the end of the file" | One block, between the markers, in `## Before coding`. Never a second copy. |
 | "The Edit succeeded, done" | Grep: exactly one begin and one end, content says OFF. |

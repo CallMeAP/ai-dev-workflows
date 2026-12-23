@@ -29,8 +29,16 @@ description: Use when the user is back and wants to end away mode — phrases li
    AskUserQuestion (recommended = keep). Keep `$S` as history; a later
    `away-mode` starts a new thread.
 
+7. **Sign-off of samples:** the review file (`$S/review-file.txt`; missing → the places named under "Pick pages" in
+   `interactive-questions-mode-off`) has questions → open it as a local pick page with the project's page tool (none →
+   a simple local HTML page), each question showing all samples, which one is `in_use` and which is
+   `recommended`. Give the link in chat with the number of questions. Wait for the user's answers here, but let other
+   work go on. Then change what the user changed, record the answers in the project's decision log, and empty the file.
+   Do not ask these again through AskUserQuestion.
+
 | Mistake | Reality |
 |---|---|
+| Summary without the sample page | The user signs off every sample chosen while away: open the review file (step 7). |
 | Stopping workflows along with the mails | Only the cron and the Monitor stop. |
 | Skipping the last inbox check | A reply sent minutes ago would be lost. |
 | Switching the mode by editing CLAUDE.md | Use `interactive-questions-mode-on`. |

@@ -55,6 +55,10 @@ at launch, minus `/wf_<id>`). Shell variables do not persist between calls — w
    `interactive-questions-mode-off` skill (never edit CLAUDE.md yourself; it sets the mode, so a repeat is harmless).
    Found → do not invoke it. Either way, follow the OFF rule in this session from now on — the CLAUDE.md loaded at
    session start may still say ON.
+   **Open pick pages** (HTML pages where the user chooses sounds, voices, pictures, animations): follow "Pick pages"
+   in `interactive-questions-mode-off` now, also when the mode was already OFF. Unanswered questions take the
+   recommended sample and go into the review file; path → `$S/review-file.txt`. Tell running agents that wait for the user's
+   approval of samples to send them to you instead: you check them and give the go.
 3. **State files in `$S`** (create missing ones, keep existing ones): `watch.txt` (run ids of the workflows **this
    session launched** and that still run), empty `emitted.txt`, `sent-ids.txt`, `handled-ids.txt`,
    `fleet-seen.txt`, `decisions.md`, `decisions-mailed.txt` (`0`), `thread.txt`, `thread-ids.txt`; `name.txt`
@@ -123,6 +127,8 @@ not authorised.
 | `PHASE_DONE` line | First copy every auto-decision reported in that phase's `result` lines of `<W>/<wf>/journal.jsonl` into `decisions.md`. Then `send_message` with `replyThreadId`: workflow, phase → next, `failed=N` if > 0, one-line result, `decisions.md` lines after the number in `decisions-mailed.txt` (decision, options, choice, why, "reply to override"), ETA. `noresult=N`: N agents never reported — treat them as failed. A `#n` phase within 15 min of the last mail for that workflow (a throttled pipeline looks like a loop) → no own mail, it joins the next one. Update `decisions-mailed.txt`. |
 | Workflow completion notification | Copy the last phase's `result`-line decisions first, then the same mail with the result (MR links, tests, pipeline). Start the next queued workflow only if the away-mode request named it or the active handover queues it with the user's go; otherwise mail `[ACTION NEEDED]`. Remove the id from `watch.txt`. |
 | You launch a workflow | Append its run id to `watch.txt` right after launch. Never adopt ids by listing `<W>` (old runs flood mails). |
+| A choice between samples (sound, voice, picture, animation, mockup) | Never wait for a page. Use the recommended sample, build with it, add the question with all samples to the review file (`$S/review-file.txt`), one line → `decisions.md`. The user signs off after `away-mode-off`. |
+| The user answers on a pick page anyway | Their answer wins: apply it and take the question out of the review file. |
 | Auto-decision in the main session | Append to `decisions.md`; costly to revert → mail it at once. |
 | Hard gate (prod write, secret, unauthorized irreversible/outward action) | Stop that branch, send an **urgent mail** (below) with options; wait for a mail or chat answer. |
 | Anything that needs the user's hands or expires (device-code link, login, a code valid N minutes) | **Urgent mail** (below), state the expiry time in the first line. |
@@ -158,6 +164,7 @@ links on any demo stack, logins, keys — and do it before the kick-off mail.
 |---|---|
 | Waiting for a `phase complete` log line or a `Workflow(action="status")` call | Neither exists. `phasewatch.py` joins `started` (agentId+phase) with `result`/`failed` (agentId) in `journal.jsonl`. |
 | Telling replies apart by sender or a marker line in my mails | Same account, and replies quote my marker. Use the `sent-ids.txt` diff. |
+| Work stops at an open pick page or "waiting for approval of the pictures" | A page is a question, and questions are OFF: recommended sample, review file, go on. |
 | Mailing every 15 minutes | The cron only **reads**. Mails: phase ends, completions, gates, confirmations. |
 | `get_thread(PLAIN_TEXT)` every tick | Pulls the whole growing thread into context 4×/hour. METADATA_ONLY, then `get_message` for new ids. |
 | Only main-session decisions in mails | Most auto-decisions happen inside workflow agents; read the phase's `result` lines. |
